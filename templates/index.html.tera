@@ -23,6 +23,7 @@
 {% if static_search %}<noscript><p>記事検索には JavaScript を有効にしてください。</p></noscript>{% endif %}
 <p id="search-status" role="status" class="mb-4">{% if search_query %}「{{ search_query }}」の検索結果: {{ search_count | default(value=0) }}件{% endif %}</p>
 
+<p><a href="/all/updated{% if static_listings %}/{% endif %}">最近更新した記事</a></p>
 {% include "partial/period_filter" %}
 
 <div id="index-results" data-section="all" data-static-search="{{ static_search }}" data-search-url="{{ search_url | default(value='/') }}" data-all-periods-url="{{ all_periods_url }}" data-per="{{ per }}" data-year="{{ search_year | default(value='') }}" data-month="{{ search_month | default(value='') }}">

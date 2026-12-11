@@ -179,7 +179,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!results) return;
     const section = results.dataset.section;
     const taxonomy = results.dataset.taxonomy;
+    const recent = results.hasAttribute("data-updated-list");
     const scope = articles.filter(article =>
+      (!recent || article.was_updated) &&
       (!section || section === 'all' || article.section === section) &&
       (!taxonomy || article[taxonomy === 'tag' ? 'tags' : 'categories']?.some(term => decodeURI(term.url) === decodeURI(updatedSort ? base.slice(0, -'updated/'.length) : base)))
     );
@@ -218,7 +220,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       terms.every(term => article.text.includes(term)) &&
       (!(year || month) || (validPeriod && article.year === Number(year) && article.month === Number(month)))
     );
-    if (taxonomy && updatedSort) matches.sort((a, b) => b.updated_at_ms - a.updated_at_ms);
+    if (recent || (taxonomy && updatedSort)) matches.sort((a, b) => b.updated_at_ms - a.updated_at_ms);
     const totalPages = Math.max(1, Math.ceil(matches.length / per));
     const page = Math.min(totalPages, Math.max(1, Number.parseInt(params.get('page'), 10) || Number(pathname.match(/page\/(\d+)\/$/)?.[1]) || 1));
     if (searching) status.textContent = `「${query}」の検索結果: ${matches.length}件`;
@@ -247,7 +249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const body = element('div', 'article-card-body');
       const date = element('p', 'article-card-date');
       for (const [stamp, label] of [[article.created_at, '公開日'], [article.updated_at, '更新日']]) {
-        if (!stamp || (label === '更新日' && stamp.slice(0, 10) === article.created_at.slice(0, 10))) continue;
+        if (!stamp || (label === '更新日' && !recent && stamp.slice(0, 10) === article.created_at.slice(0, 10))) continue;
         const time = element('time', '', stamp.slice(0, 10).replaceAll('-', '/'));
         time.dateTime = stamp;
         const item = element('span', 'date-item', label === '更新日' ? ' / 更新日 ' : '公開日 ');

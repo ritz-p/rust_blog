@@ -109,6 +109,24 @@ pub async fn export_site(
         "/all/"
     };
     export_index_pages(&tera, db, &config, out_dir, all_index_url).await?;
+    let mut number = 1;
+    loop {
+        let (listing, page) =
+            crate::updated::listing(db, &config, number, export_started, true).await?;
+        let mut ctx = base_context(&config);
+        ctx.extend(listing);
+        let directory = out_dir.join("all/updated");
+        let directory = if number == 1 {
+            directory
+        } else {
+            directory.join(format!("page/{number}"))
+        };
+        render_to_path(&tera, "updated", &ctx, &directory.join("index.html"))?;
+        if !page.has_next {
+            break;
+        }
+        number = page.next_page;
+    }
     let adsense = crate::adsense::AdSense::from_config(config_map)?;
     if let Some(body) = adsense.ads_txt() {
         fs::write(out_dir.join("ads.txt"), body)?;
@@ -234,6 +252,7 @@ async fn export_search_index(
             .collect();
         let categories: Vec<_> = get_categories_by_article(db, article).await?.into_iter().map(|category| json!({"name": category.name, "url": static_category_url(&category.slug, "created_at", 1)})).collect();
         records.push(json!({
+            "was_updated": article.updated_at > article.created_at,
             "published_at": article.created_at.timestamp() * 1000 + i64::from(article.created_at.timestamp_subsec_nanos().div_ceil(1_000_000)),
             "updated_at_ms": article.updated_at.timestamp_millis(),
             "section": article.section,
@@ -1254,6 +1273,8 @@ mod tests {
             super::export_site(&db, &config, &out, &paths)
                 .await
                 .unwrap();
+            let recent = fs::read_to_string(out.join("all/updated/index.html")).unwrap();
+            assert_eq!(recent.contains("Scheduled secret title"), published);
             let sitemap = fs::read_to_string(out.join("sitemap.xml")).unwrap();
             let feed = fs::read_to_string(out.join("feed.xml")).unwrap();
             assert_eq!(feed.contains("<entry>"), published);

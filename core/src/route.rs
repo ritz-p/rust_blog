@@ -100,6 +100,7 @@ pub async fn launch(
                 fixed_content_detail,
                 index,
                 search,
+                get::sections::updated,
                 index_archive,
                 index_archive_page,
                 article_detail,
