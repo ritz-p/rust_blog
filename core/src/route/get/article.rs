@@ -124,6 +124,20 @@ pub async fn article_detail(
     } else {
         None
     };
+    let series = if let Some(series) = &article.series {
+        use sea_orm::{EntityTrait, QueryFilter, sea_query::Expr};
+        let members = crate::entity::article::Entity::find()
+            .filter(Expr::cust_with_values(
+                "json_extract(series, '$.id') = ?",
+                [&series.id],
+            ))
+            .all(conn)
+            .await
+            .map_err(|_| Status::InternalServerError)?;
+        rust_blog::series::contents(&article, &members, chrono::Utc::now(), false)
+    } else {
+        None
+    };
     let template = Template::render(
         "article_detail",
         context! {
@@ -136,6 +150,7 @@ pub async fn article_detail(
             metadata: crate::utils::metadata::article_metadata(&article, config, false),
             title: article.title,
             content_html: content,
+            series: series,
             successor: successor,
             listing: navigation.article_listing(&article.section, false),
             deprecated: article.deprecated,
@@ -433,6 +448,7 @@ mod tests {
             icatch_path: None,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,

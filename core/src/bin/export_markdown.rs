@@ -16,6 +16,8 @@ struct ArticleMatter<'a> {
     table_of_contents: bool,
     deprecated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    series: Option<&'a rust_blog::series::Series>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     successor: Option<&'a str>,
     adsense_sidebar: bool,
     adsense_auto_ads: bool,
@@ -71,6 +73,7 @@ async fn documents(db: &impl ConnectionTrait) -> Result<Vec<(PathBuf, String)>> 
             slug: &model.slug,
             table_of_contents: model.table_of_contents,
             deprecated: model.deprecated,
+            series: model.series.as_ref(),
             successor: model.successor.as_deref(),
             adsense_sidebar: model.adsense_sidebar,
             adsense_auto_ads: model.adsense_auto_ads,
