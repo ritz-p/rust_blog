@@ -118,13 +118,14 @@ pub async fn article_detail(
     } else {
         rust_blog::adsense::DEFAULT_CSP.as_str()
     };
+    let age_notice = config.age_notice(&article, chrono::Utc::now());
+
     let successor = if let Some(slug) = article.successor.as_deref() {
         get_article_by_slug(conn, slug).await.map_err(|_| Status::InternalServerError)?
             .map(|a| json!({"title": a.title, "url": format!("/posts/{}", crate::utils::url_segment(&a.slug))}))
     } else {
         None
     };
-    let age_notice = config.age_notice(&article, chrono::Utc::now());
     let template = Template::render(
         "article_detail",
         context! {
