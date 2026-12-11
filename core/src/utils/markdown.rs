@@ -89,6 +89,7 @@ pub(crate) fn render_markdown<'a>(mut parser: impl Iterator<Item = Event<'a>>) -
                 )
             };
             let mut attributes = String::new();
+            // A diagram error leaves this fence as copyable source so other blocks can render.
             if language == "mermaid"
                 && let Ok(svg) = mermaid_rs_renderer::render(&code)
             {

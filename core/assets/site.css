@@ -684,7 +684,7 @@ mark { color: light-dark(#302405, #fff1b9); background: light-dark(#ffe38d, #664
 .navbar-burger { flex-shrink: 0; }
 
 .mermaid-diagram { overflow-x: auto; background: white; }
-.mermaid-diagram img { max-width: none; }
+.article-page .content .mermaid-diagram img { max-width: none; }
 
 .code-comparison { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .diff-deleted { background: #b33b3b36; text-decoration: line-through; }
