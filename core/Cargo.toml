@@ -14,7 +14,6 @@ path = "src/bin/export.rs"
 name = "export"
 
 [dependencies]
-percent-encoding = "2"
 rocket = { version = "0.5.1", features = ["json"] }
 sea-orm = { version = "1.1.19", features = [
     "sqlx-sqlite",
@@ -42,6 +41,8 @@ chrono-tz = { version = "0.10.4", features = ["serde"] }
 garde = { version = "0.22.1", features = ["full"] }
 ammonia = "4.0.0"
 lol_html = "3.0.1"
+percent-encoding = "2"
+
 html-escape = "0.2"
 caseless = "0.2"
 unicode-normalization = "0.1"
