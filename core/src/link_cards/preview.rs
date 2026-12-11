@@ -147,6 +147,82 @@ fn public_address(ip: IpAddr) -> bool {
     }
 }
 
+async fn public_client(url: &Url) -> Result<Client, &'static str> {
+    if !web_url(url) {
+        return Err("対象外: scheme or credentials");
+    }
+    let port = url.port_or_known_default().ok_or("対象外: port")?;
+    let addrs: Vec<SocketAddr> = match url.host().ok_or("対象外: host")? {
+        Host::Domain(host) => lookup_host((host, port))
+            .await
+            .map_err(|_| "一時エラー: DNS")?
+            .collect(),
+        Host::Ipv4(ip) => vec![SocketAddr::new(ip.into(), port)],
+        Host::Ipv6(ip) => vec![SocketAddr::new(ip.into(), port)],
+    };
+    if addrs.is_empty() {
+        return Err("一時エラー: DNS");
+    }
+    if addrs.iter().any(|addr| !public_address(addr.ip())) {
+        return Err("対象外: private or reserved address");
+    }
+    Client::builder()
+        .no_proxy()
+        .redirect(Policy::none())
+        .resolve_to_addrs(url.host_str().ok_or("対象外: host")?, &addrs)
+        .build()
+        .map_err(|_| "一時エラー: client")
+}
+
+fn classify(status: u16) -> &'static str {
+    match status {
+        200..=299 => "正常",
+        404 | 410 => "リンク切れ候補",
+        401 | 403 => "アクセス制限",
+        408 | 429 | 500..=599 => "一時エラー",
+        _ => "要確認",
+    }
+}
+
+pub async fn check_external_link(mut url: Url) -> String {
+    let check = async {
+        for _ in 0..=3 {
+            let client = public_client(&url).await?;
+            let response = client
+                .head(url.clone())
+                .send()
+                .await
+                .map_err(|_| "一時エラー: connection")?;
+            let response = if matches!(response.status().as_u16(), 405 | 501) {
+                client
+                    .get(url.clone())
+                    .header(header::RANGE, "bytes=0-1023")
+                    .send()
+                    .await
+                    .map_err(|_| "一時エラー: connection")?
+            } else {
+                response
+            };
+            let status = response.status().as_u16();
+            if matches!(status, 301 | 302 | 303 | 307 | 308) {
+                let location = response
+                    .headers()
+                    .get(header::LOCATION)
+                    .and_then(|h| h.to_str().ok())
+                    .ok_or("要確認: invalid redirect")?;
+                url = url.join(location).map_err(|_| "要確認: invalid redirect")?;
+                continue;
+            }
+            return Ok(format!("{} HTTP {status}", classify(status)));
+        }
+        Err("要確認: redirect limit")
+    };
+    timeout(Duration::from_secs(8), check)
+        .await
+        .unwrap_or(Err("一時エラー: timeout"))
+        .unwrap_or_else(str::to_owned)
+}
+
 pub(super) async fn fetch(url: Url) -> Option<Preview> {
     timeout(Duration::from_secs(4), fetch_page(url))
         .await
@@ -157,25 +233,7 @@ pub(super) async fn fetch(url: Url) -> Option<Preview> {
 async fn fetch_page(mut url: Url) -> Option<Preview> {
     const HEAD_LIMIT: usize = 256 * 1024;
     for _ in 0..4 {
-        if !web_url(&url) {
-            return None;
-        }
-        let port = url.port_or_known_default()?;
-        let addrs: Vec<SocketAddr> = match url.host()? {
-            Host::Domain(host) => lookup_host((host, port)).await.ok()?.collect(),
-            Host::Ipv4(ip) => vec![SocketAddr::new(ip.into(), port)],
-            Host::Ipv6(ip) => vec![SocketAddr::new(ip.into(), port)],
-        };
-        if addrs.is_empty() || !addrs.iter().all(|addr| public_address(addr.ip())) {
-            return None;
-        }
-        // Pin the checked addresses for this hop, including after every redirect.
-        let client = Client::builder()
-            .no_proxy()
-            .redirect(Policy::none())
-            .resolve_to_addrs(url.host_str()?, &addrs)
-            .build()
-            .ok()?;
+        let client = public_client(&url).await.ok()?;
         let mut response = client
             .get(url.clone())
             .header(header::ACCEPT, "text/html, application/xhtml+xml")
@@ -224,6 +282,26 @@ async fn fetch_page(mut url: Url) -> Option<Preview> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[rocket::async_test]
+    async fn audit_classifies_public_http_responses_and_skips_private_hosts() {
+        for (code, reason) in [
+            (200, "正常"),
+            (401, "アクセス制限"),
+            (403, "アクセス制限"),
+            (404, "リンク切れ候補"),
+            (410, "リンク切れ候補"),
+            (429, "一時エラー"),
+            (503, "一時エラー"),
+        ] {
+            assert_eq!(classify(code), reason);
+        }
+        assert!(
+            check_external_link(Url::parse("http://127.0.0.1").unwrap())
+                .await
+                .starts_with("対象外")
+        );
+    }
 
     #[test]
     fn fetches_only_public_addresses() {
