@@ -141,6 +141,7 @@ mod tests {
             rocket::custom(rocket::Config::figment().merge(("template_dir", "../templates")))
                 .manage(db)
                 .manage(CommonConfig {
+                    age_notice_days: None,
                     articles_per_page: 10,
                     site_name: Some("Test Blog".to_string()),
                     description: None,

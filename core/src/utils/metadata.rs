@@ -127,6 +127,7 @@ mod tests {
             section: "blog".into(),
         };
         let mut config = CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: None,
             description: None,

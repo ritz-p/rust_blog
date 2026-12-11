@@ -33,6 +33,8 @@ function highlightLines(code) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  const ageNotice = document.querySelector('[data-age-at]');
+  if (ageNotice) ageNotice.hidden = Date.now() < Number(ageNotice.dataset.ageAt);
   const theme = document.getElementById('theme-choice');
   if (theme) {
     theme.value = selectedTheme;

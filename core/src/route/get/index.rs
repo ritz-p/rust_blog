@@ -285,6 +285,7 @@ mod tests {
                 .manage(db)
                 .manage(navigation)
                 .manage(CommonConfig {
+                    age_notice_days: None,
                     articles_per_page: per,
                     site_name: Some("Test Blog".to_string()),
                     description: Some("Example blog".into()),

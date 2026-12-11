@@ -19,6 +19,8 @@
       {% include "partial/article_header" %}
       {% if deprecated %}
       <aside class="notification article-deprecated" role="note"{% if pending_successor_url %} data-pending-successor="{{ pending_successor_url }}"{% endif %}>この記事の内容は古いです{% if successor %}。後継記事「<a href="{{ successor.url }}">{{ successor.title }}</a>」をご覧ください。{% endif %}</aside>
+      {% elif age_notice %}
+      <aside class="notification article-deprecated" role="note" data-age-at="{{ age_notice.at }}"{% if not age_notice.visible %} hidden{% endif %}>この記事は公開から{{ age_notice.days }}日以上経過しています。現在の仕様と異なる場合があります。</aside>
       {% endif %}
       <div class="content is-medium">
         {{ content_html | safe }}
