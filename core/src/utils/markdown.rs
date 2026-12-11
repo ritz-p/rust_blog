@@ -98,7 +98,7 @@ pub(crate) fn render_markdown<'a>(mut parser: impl Iterator<Item = Event<'a>>) -
             }
             for option in info.split_whitespace().skip(1) {
                 if let Some((name, value)) = option.split_once('=')
-                    && matches!(name, "filename" | "lines")
+                    && matches!(name, "filename" | "lines" | "diff")
                     && !value.is_empty()
                 {
                     attributes.push_str(&format!(
@@ -163,6 +163,7 @@ fn sanitize_html(html: &str) -> String {
                 "data-filename",
                 "data-lines",
                 "data-mermaid",
+                "data-diff",
             ],
         )
         .clean(html)
