@@ -36,3 +36,34 @@ test('copy controls preserve source and select the correct block when clipboard 
     assert.match(toolbars[0].querySelector('[role="status"]').textContent, /手動でコピー/);
   } finally { dom.window.close(); }
 });
+
+test('paired diff fences preserve exact source and leave unpaired fences alone', async () => {
+  const dom = new JSDOM('<div class="content"></div>', { runScripts: 'outside-only' });
+  try {
+    const { document } = dom.window;
+    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    for (const [left, right] of [['a\nb\n', 'a\n\tb2\n\n'], ['', 'added\n'], ['removed\n', ''], ['same\n', 'same\n']]) {
+      for (const [mode, source] of [['before', left], ['after', right]]) {
+        const pre = document.createElement('pre'), code = document.createElement('code');
+        code.dataset.diff = mode;
+        code.dataset.language = 'rust';
+        code.textContent = source;
+        pre.append(code);
+        document.querySelector('.content').append(pre);
+      }
+    }
+    document.querySelector('.content').insertAdjacentHTML('beforeend', '<pre><code data-diff="before">only</code></pre>');
+    let copy;
+    Object.defineProperty(dom.window.navigator, 'clipboard', { value: { writeText: async text => { copy = text; } } });
+    dom.window.eval(readFileSync('core/assets/nav.js', 'utf8'));
+    document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
+    const groups = document.querySelectorAll('.code-comparison');
+    assert.equal(groups.length, 4);
+    groups[0].querySelectorAll('button')[1].click();
+    assert.equal(copy, 'a\n\tb2\n\n');
+    assert.equal(groups[1].querySelector('.diff-added').textContent, 'added\n');
+    assert.equal(groups[2].querySelector('.diff-deleted').textContent, 'removed\n');
+    assert.equal(groups[3].querySelector('.diff-added, .diff-deleted'), null);
+    assert.equal(document.querySelector('.content > .scroll-frame:last-child code').textContent, 'only');
+  } finally { dom.window.close(); }
+});

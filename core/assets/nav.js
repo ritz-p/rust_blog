@@ -32,6 +32,76 @@ function highlightLines(code) {
   }
 }
 
+function changedLineNumbers(left, right) {
+  const lines = text => text.match(/[^\n]*\n|[^\n]+$/g) || [];
+  const a = lines(left), b = lines(right);
+  const deleted = new Set(a.map((_, i) => i));
+  const added = new Set(b.map((_, i) => i));
+  let start = 0, endA = a.length, endB = b.length;
+  while (start < endA && start < endB && a[start] === b[start]) {
+    deleted.delete(start);
+    added.delete(start++);
+  }
+  while (start < endA && start < endB && a[endA - 1] === b[endB - 1]) {
+    deleted.delete(--endA);
+    added.delete(--endB);
+  }
+  if ((endA - start) * (endB - start) > 2000000) return [deleted, added];
+  const width = endB - start + 1;
+  const lengths = new Uint32Array((endA - start + 1) * width);
+  for (let i = endA - 1; i >= start; i--) {
+    for (let j = endB - 1; j >= start; j--) {
+      const k = (i - start) * width + j - start;
+      lengths[k] = a[i] === b[j] ? lengths[k + width + 1] + 1 :
+        Math.max(lengths[k + width], lengths[k + 1]);
+    }
+  }
+  for (let i = start, j = start; i < endA && j < endB;) {
+    const k = (i - start) * width + j - start;
+    if (a[i] === b[j]) { deleted.delete(i++); added.delete(j++); }
+    else if (lengths[k + width] >= lengths[k + 1]) i++;
+    else j++;
+  }
+  return [deleted, added];
+}
+
+function pairCodeBlocks() {
+  for (const before of document.querySelectorAll('.content pre > code[data-diff="before"]')) {
+    const pre = before.parentElement;
+    const next = pre.nextElementSibling;
+    const after = next?.matches('pre') && next.querySelector(':scope > code[data-diff="after"]');
+    if (!after || after.dataset.language !== before.dataset.language) continue;
+    const group = document.createElement('div');
+    group.className = 'code-comparison';
+    pre.before(group);
+    const changes = changedLineNumbers(before.textContent, after.textContent);
+    for (const [index, code] of [before, after].entries()) {
+      const pane = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = index ? '変更後 (+)' : '変更前 (−)';
+      pane.append(heading, code.parentElement);
+      group.append(pane);
+      const walker = document.createTreeWalker(code, 4);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      let line = 0;
+      for (const node of nodes) {
+        const fragment = document.createDocumentFragment();
+        for (const part of node.data.match(/[^\n]*\n|[^\n]+$/g) || []) {
+          if (changes[index].has(line)) {
+            const mark = document.createElement('span');
+            mark.className = index ? 'diff-added' : 'diff-deleted';
+            mark.textContent = part;
+            fragment.append(mark);
+          } else fragment.append(part);
+          if (part.endsWith('\n')) line++;
+        }
+        node.replaceWith(fragment);
+      }
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const theme = document.getElementById('theme-choice');
   if (theme) {
@@ -62,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
     image.before(link);
     link.append(image);
   }
+  pairCodeBlocks();
   for (const code of document.querySelectorAll('.content pre > code')) {
     if (code.dataset.mermaid) {
       const diagram = document.createElement('div');
