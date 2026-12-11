@@ -483,7 +483,7 @@ mod tests {
                 .contains("href=\"/posts/highlighted-rust%23intro\""),
             "{html}"
         );
-        assert!(html.contains("href=\"/css/site.css?v=theme-6\""));
+        assert!(html.contains("href=\"/css/site.css?v=theme-7\""));
         let content = html
             .split("<div class=\"content is-medium\">")
             .nth(1)
