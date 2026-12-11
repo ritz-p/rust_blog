@@ -684,4 +684,4 @@ mark { color: light-dark(#302405, #fff1b9); background: light-dark(#ffe38d, #664
 .navbar-burger { flex-shrink: 0; }
 
 .mermaid-diagram { overflow-x: auto; background: white; }
-.mermaid-diagram img { max-width: none; }
+.article-page .content .mermaid-diagram img { max-width: none; }
