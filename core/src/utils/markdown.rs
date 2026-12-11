@@ -168,7 +168,8 @@ pub fn markdown_to_text(markdown: &str) -> String {
             None
         }
     };
-    let parser = Parser::new_with_broken_link_callback(markdown, options, Some(&mut broken_link));
+    let plain = blocks::details(markdown, false);
+    let parser = Parser::new_with_broken_link_callback(&plain, options, Some(&mut broken_link));
     let mut tags_stack = Vec::new();
     let mut buffer = String::new();
 
