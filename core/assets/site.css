@@ -680,9 +680,9 @@ mark { color: light-dark(#302405, #fff1b9); background: light-dark(#ffe38d, #664
 .code-toolbar > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 
 .navbar-brand { min-width: 0; }
-.navbar-brand .site-name { display: block; align-self: center; min-width: 0; max-width: min(60vw, 28rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.navbar-burger { flex-shrink: 0; }
-
 .markdown-source { margin: auto; width: min(90vw, 72rem); max-height: 85vh; padding: 1rem; overflow: auto; }
 .markdown-source::backdrop { background: rgb(0 0 0 / 55%); }
 .markdown-source form { position: sticky; top: 0; }
+
+.navbar-brand .site-name { display: block; align-self: center; min-width: 0; max-width: min(60vw, 28rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.navbar-burger { flex-shrink: 0; }
