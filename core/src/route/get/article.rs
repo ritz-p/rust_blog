@@ -124,20 +124,16 @@ pub async fn article_detail(
     } else {
         None
     };
-    let series = if let Some(series) = &article.series {
-        use sea_orm::{EntityTrait, QueryFilter, sea_query::Expr};
-        let members = crate::entity::article::Entity::find()
-            .filter(Expr::cust_with_values(
-                "json_extract(series, '$.id') = ?",
-                [&series.id],
-            ))
-            .all(conn)
-            .await
-            .map_err(|_| Status::InternalServerError)?;
-        rust_blog::series::contents(&article, &members, chrono::Utc::now(), false)
-    } else {
-        None
-    };
+    use sea_orm::EntityTrait;
+    let members = crate::entity::article::Entity::find()
+        .all(conn)
+        .await
+        .map_err(|_| Status::InternalServerError)?;
+    let now = chrono::Utc::now();
+    let series = rust_blog::series::contents(&article, &members, now, false);
+    let mut references =
+        rust_blog::backlinks::index(&members, config.public_url.as_deref(), now, false);
+    let backlinks = references.remove(&article.slug).unwrap_or_default();
     let template = Template::render(
         "article_detail",
         context! {
@@ -150,6 +146,8 @@ pub async fn article_detail(
             metadata: crate::utils::metadata::article_metadata(&article, config, false),
             title: article.title,
             content_html: content,
+            has_backlinks: !backlinks.is_empty(),
+            backlinks: backlinks,
             series: series,
             successor: successor,
             listing: navigation.article_listing(&article.section, false),
@@ -461,6 +459,7 @@ mod tests {
             .append_query_results([Vec::<article::Model>::new()])
             .append_query_results([Vec::<article::Model>::new()])
             .append_query_results([vec![article]])
+            .append_query_results([Vec::<article::Model>::new()])
             .into_connection();
         let rocket = rocket::custom(rocket::Config::figment().merge((
             "template_dir",
