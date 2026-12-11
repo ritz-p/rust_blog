@@ -35,11 +35,11 @@
       {% endif %}
       {% if series %}
       <nav aria-label="連載" data-series-order="{{ series.order }}">
-        <h2>連載「{{ series.title }}」</h2>
+        <h2>連載「{{ series.title | escape | safe }}」</h2>
         <ol>{% for item in series.items %}
-          <li value="{{ item.order }}" data-time="{{ item.time }}"{% if not item.visible %} hidden{% endif %}><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+          <li value="{{ item.order }}" data-time="{{ item.time }}"{% if not item.visible %} hidden{% endif %}><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title | escape | safe }}</a></li>
         {% endfor %}</ol>
-        <div data-series-links>{% if series.previous %}<a href="{{ series.previous.url }}">前の回：{{ series.previous.title }}</a> {% endif %}{% if series.next %}<a href="{{ series.next.url }}">次の回：{{ series.next.title }}</a>{% endif %}</div>
+        <div data-series-links>{% if series.previous %}<a href="{{ series.previous.url }}">前の回：{{ series.previous.title | escape | safe }}</a> {% endif %}{% if series.next %}<a href="{{ series.next.url }}">次の回：{{ series.next.title | escape | safe }}</a>{% endif %}</div>
       </nav>
       {% endif %}
       <nav class="article-adjacent" aria-label="記事の移動">
