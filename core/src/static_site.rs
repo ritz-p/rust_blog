@@ -429,7 +429,7 @@ async fn export_article_pages(
         .cloned()
         .collect();
     let references =
-        crate::backlinks::index(&articles, config.public_url.as_deref(), Utc::now(), true);
+        crate::backlinks::index(&articles, config.public_url.as_deref(), Utc::now(), true)?;
     let previews = crate::link_cards::ExportPreviews::new(cache_dir);
     for article in &articles {
         let current_index = published.iter().position(|a| a.id == article.id);

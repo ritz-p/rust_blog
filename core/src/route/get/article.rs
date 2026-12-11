@@ -132,7 +132,8 @@ pub async fn article_detail(
     let now = chrono::Utc::now();
     let series = rust_blog::series::contents(&article, &members, now, false);
     let mut references =
-        rust_blog::backlinks::index(&members, config.public_url.as_deref(), now, false);
+        rust_blog::backlinks::index(&members, config.public_url.as_deref(), now, false)
+            .map_err(|_| Status::InternalServerError)?;
     let backlinks = references.remove(&article.slug).unwrap_or_default();
     let template = Template::render(
         "article_detail",

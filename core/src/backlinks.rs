@@ -17,10 +17,14 @@ pub struct Reference<'a> {
 }
 
 fn targets(text: &str, source: &Url, public: bool) -> HashSet<String> {
-    markdown_parser(text)
-        .filter_map(|event| {
-            let Event::Start(Tag::Link(_, href, _)) = event else {
-                return None;
+    let events: Vec<_> = markdown_parser(text).collect();
+    events
+        .iter()
+        .enumerate()
+        .filter_map(|(i, event)| {
+            let href = match event {
+                Event::Start(Tag::Link(_, href, _)) => href.to_string(),
+                _ => crate::link_cards::standalone_url(&events, i)?.2.to_string(),
             };
             if !public && (href.starts_with("//") || Url::parse(&href).is_ok()) {
                 return None;
@@ -48,15 +52,15 @@ pub fn index<'a>(
     origin: Option<&str>,
     now: DateTime<Utc>,
     is_static: bool,
-) -> HashMap<String, Vec<Reference<'a>>> {
+) -> anyhow::Result<HashMap<String, Vec<Reference<'a>>>> {
     let mut result = HashMap::<String, Vec<Reference>>::new();
     let mut sources: Vec<_> = articles
         .iter()
         .filter(|a| is_static || a.created_at <= now)
         .collect();
     sources.sort_by_key(|a| std::cmp::Reverse((a.created_at, a.id)));
-    let base =
-        Url::parse(origin.unwrap_or("https://local.invalid")).expect("validated site origin");
+    let origin = crate::discovery::site_origin(origin)?;
+    let base = Url::parse(origin.as_deref().unwrap_or("https://local.invalid"))?;
     for article in sources {
         let path = format!("/posts/{}/", url_segment(&article.slug));
         let source = base.join(&path).expect("encoded article URL");
@@ -76,7 +80,7 @@ pub fn index<'a>(
             });
         }
     }
-    result
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -86,6 +90,8 @@ mod tests {
     fn resolves_only_body_links_and_deduplicates() {
         let source = Url::parse("https://example.org/posts/one/").unwrap();
         let text = "[relative](../two/) [root](/posts/two?q=1) [absolute](https://example.org/posts/two#x) [foreign](https://other.example/posts/skip) `[code](/posts/skip)`";
+        assert!(targets("https://example.org/posts/card", &source, true).contains("card"));
+        assert!(index(&[], Some("  "), Utc::now(), true).unwrap().is_empty());
         assert_eq!(targets(text, &source, true), HashSet::from(["two".into()]));
     }
 }
