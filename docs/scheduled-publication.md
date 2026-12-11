@@ -12,17 +12,9 @@ Export writes the article page and search data even before the publication time.
 
 ## GitHub Actions
 
-The `Export articles and deploy` workflow runs weekly on Mondays at 09:07 JST (00:07 UTC). To enable scheduled publication after merging into the default branch:
+A push to the `release` branch runs **Export articles and deploy**. After a successful export, Wrangler publishes the pushed revision to `test.prgrm.work` using the configured `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Atom and the sitemap reflect the time of this export.
 
-1. Configure `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets and the existing Wrangler deployment configuration.
-2. Set the repository Actions variable `STATIC_SCHEDULE_ENABLED` to `true`.
-3. Commit the scheduled article to the default branch.
-
-Each run seeds a fresh database from Markdown, exports article pages and refreshes Atom and the sitemap, and deploys only after successful export. Setting the variable to `false` disables scheduled runs. Manual runs retain the existing `deploy` checkbox, which defaults to false.
-
-Both the static site and database artifacts are retained for 7 days, including manual runs, to limit Actions artifact storage usage.
-
-The weekly deployment refreshes Atom and the sitemap. GitHub Actions can delay scheduled runs. Scheduled workflows run on the default branch.
+Manual runs export the selected revision. Select `deploy` to publish it as well. Static site and database artifacts are retained separately for seven days.
 
 ## Separate content repositories and other hosts
 
