@@ -135,6 +135,7 @@ pub async fn article_detail(
             about_url: "/about",
             metadata: crate::utils::metadata::article_metadata(&article, config, false),
             title: article.title,
+            markdown_source: &article.content,
             content_html: content,
             successor: successor,
             listing: navigation.article_listing(&article.section, false),

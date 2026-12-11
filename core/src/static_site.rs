@@ -478,6 +478,7 @@ async fn export_article_pages(
         } else {
             content
         };
+        ctx.insert("markdown_source", &article.content);
         ctx.insert("content_html", &content);
         ctx.insert(
             "listing",
