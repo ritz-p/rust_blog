@@ -89,6 +89,13 @@ pub(crate) fn render_markdown<'a>(mut parser: impl Iterator<Item = Event<'a>>) -
                 )
             };
             let mut attributes = String::new();
+            if language == "mermaid"
+                && let Ok(svg) = mermaid_rs_renderer::render(&code)
+            {
+                use base64::Engine;
+                let image = base64::engine::general_purpose::STANDARD.encode(svg);
+                attributes.push_str(&format!(" data-mermaid=\"{image}\""));
+            }
             for option in info.split_whitespace().skip(1) {
                 if let Some((name, value)) = option.split_once('=')
                     && matches!(name, "filename" | "lines")
@@ -149,7 +156,15 @@ fn highlight_code(code: &str, syntax: &SyntaxReference, syntax_set: &SyntaxSet) 
 fn sanitize_html(html: &str) -> String {
     Builder::default()
         .add_tag_attributes("span", &["class"])
-        .add_tag_attributes("code", &["data-language", "data-filename", "data-lines"])
+        .add_tag_attributes(
+            "code",
+            &[
+                "data-language",
+                "data-filename",
+                "data-lines",
+                "data-mermaid",
+            ],
+        )
         .clean(html)
         .to_string()
 }
@@ -201,6 +216,17 @@ pub fn markdown_to_text(markdown: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn renders_mermaid_fences_independently_and_retains_source() {
+        let html = super::markdown_to_html(
+            "```mermaid\nflowchart LR\nA-->B\n```\n\n```mermaid\ninvalid diagram\n```\n\n```mermaid\nsequenceDiagram\nA->>B: hello\n```",
+        );
+        assert_eq!(html.matches("data-mermaid=").count(), 2);
+        assert!(html.contains("invalid diagram"));
+        assert!(html.contains("flowchart LR"));
+        assert!(html.contains("sequenceDiagram"));
+    }
+
     #[test]
     fn highlights_powershell_and_preserves_source() {
         let code = "# 日本語コメント\n$names = @(\"世界 <tag> & value\")\n$names | ForEach-Object { Write-Output \"Hello, $_\" }\n$text = @\"\nNames: $names\n\"@\n<# block comment #>\n";
