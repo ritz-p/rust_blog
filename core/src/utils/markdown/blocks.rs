@@ -2,6 +2,44 @@ use pulldown_cmark::{Event, Tag};
 use std::borrow::Cow;
 
 pub(crate) fn expand(input: &str) -> Cow<'_, str> {
+    let details = expand_details(input);
+    if !details.contains("[!") {
+        return details;
+    }
+    let mut changes = Vec::new();
+    for (event, range) in super::markdown_parser(&details).into_offset_iter() {
+        if !matches!(event, Event::Start(Tag::BlockQuote)) {
+            continue;
+        }
+        let line = details[range.start..].lines().next().unwrap_or_default();
+        let Some(marker) = line.trim().strip_prefix('>').map(str::trim) else {
+            continue;
+        };
+        let Some(kind) = marker.strip_prefix("[!").and_then(|s| s.strip_suffix(']')) else {
+            continue;
+        };
+        if matches!(kind, "NOTE" | "TIP" | "IMPORTANT" | "WARNING" | "CAUTION") {
+            let offset = range.start + line.find(marker).expect("marker in quote line");
+            changes.push((
+                offset..offset + marker.len(),
+                format!(
+                    r#"<span class="alert-label alert-{}">{kind}</span>"#,
+                    kind.to_ascii_lowercase()
+                ),
+            ));
+        }
+    }
+    if changes.is_empty() {
+        return details;
+    }
+    let mut result = details.into_owned();
+    for (range, label) in changes.into_iter().rev() {
+        result.replace_range(range, &label);
+    }
+    Cow::Owned(result)
+}
+
+fn expand_details(input: &str) -> Cow<'_, str> {
     if !input.contains(":::details ") {
         return Cow::Borrowed(input);
     }
@@ -78,6 +116,26 @@ mod tests {
             html.contains(":::\n</code>")
                 && html.contains("last")
                 && html.contains(":::details unclosed")
+        );
+    }
+}
+
+#[cfg(test)]
+mod alert_tests {
+    use super::super::markdown_to_html;
+    #[test]
+    fn recognizes_only_supported_labels_in_real_quotes() {
+        for kind in ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"] {
+            let html = markdown_to_html(&format!("> [!{kind}]\n> First\n>\n> - `second`"));
+            assert!(
+                html.contains("alert-label")
+                    && html.contains("<li>")
+                    && html.contains("<code>second")
+            );
+        }
+        assert!(
+            !markdown_to_html("> [!OTHER]\n> ordinary\n\n```\n> [!NOTE]\n```")
+                .contains("alert-label")
         );
     }
 }
