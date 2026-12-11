@@ -184,6 +184,23 @@ fn classify(status: u16) -> &'static str {
     }
 }
 
+fn redirect_target(
+    url: &Url,
+    status: u16,
+    headers: &header::HeaderMap,
+) -> Result<Option<Url>, &'static str> {
+    if !matches!(status, 301 | 302 | 303 | 307 | 308) {
+        return Ok(None);
+    }
+    let location = headers
+        .get(header::LOCATION)
+        .and_then(|h| h.to_str().ok())
+        .ok_or("要確認: invalid redirect")?;
+    Ok(Some(
+        url.join(location).map_err(|_| "要確認: invalid redirect")?,
+    ))
+}
+
 pub async fn check_external_link(mut url: Url) -> String {
     let check = async {
         for _ in 0..=3 {
@@ -204,13 +221,8 @@ pub async fn check_external_link(mut url: Url) -> String {
                 response
             };
             let status = response.status().as_u16();
-            if matches!(status, 301 | 302 | 303 | 307 | 308) {
-                let location = response
-                    .headers()
-                    .get(header::LOCATION)
-                    .and_then(|h| h.to_str().ok())
-                    .ok_or("要確認: invalid redirect")?;
-                url = url.join(location).map_err(|_| "要確認: invalid redirect")?;
+            if let Some(next) = redirect_target(&url, status, response.headers())? {
+                url = next;
                 continue;
             }
             return Ok(format!("{} HTTP {status}", classify(status)));
@@ -285,6 +297,23 @@ mod tests {
 
     #[rocket::async_test]
     async fn audit_classifies_public_http_responses_and_skips_private_hosts() {
+        let url = Url::parse("https://example.org/a").unwrap();
+        let mut headers = header::HeaderMap::new();
+        assert!(redirect_target(&url, 302, &headers).is_err());
+        headers.insert(header::LOCATION, header::HeaderValue::from_static("../b"));
+        assert_eq!(
+            redirect_target(&url, 302, &headers)
+                .unwrap()
+                .unwrap()
+                .path(),
+            "/b"
+        );
+        headers.insert(
+            header::LOCATION,
+            header::HeaderValue::from_static("http://127.0.0.1/"),
+        );
+        let local = redirect_target(&url, 301, &headers).unwrap().unwrap();
+        assert!(public_client(&local).await.is_err());
         for (code, reason) in [
             (200, "正常"),
             (401, "アクセス制限"),
