@@ -7,8 +7,13 @@ pub(crate) fn expand(input: &str) -> Cow<'_, str> {
         return details;
     }
     let mut changes = Vec::new();
-    for (event, range) in super::markdown_parser(&details).into_offset_iter() {
-        if !matches!(event, Event::Start(Tag::BlockQuote)) {
+    let mut events = super::markdown_parser(&details)
+        .into_offset_iter()
+        .peekable();
+    while let Some((event, range)) = events.next() {
+        if !matches!(event, Event::Start(Tag::BlockQuote))
+            || !matches!(events.peek(), Some((Event::Start(Tag::Paragraph), _)))
+        {
             continue;
         }
         let line = details[range.start..].lines().next().unwrap_or_default();
@@ -125,6 +130,7 @@ mod alert_tests {
     use super::super::markdown_to_html;
     #[test]
     fn recognizes_only_supported_labels_in_real_quotes() {
+        assert!(!markdown_to_html(">     [!NOTE]\n>     code").contains("alert-label"));
         for kind in ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"] {
             let html = markdown_to_html(&format!("> [!{kind}]\n> First\n>\n> - `second`"));
             assert!(
