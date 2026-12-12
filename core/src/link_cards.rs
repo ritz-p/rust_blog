@@ -1,5 +1,6 @@
 mod disk_cache;
 mod preview;
+pub use preview::check_external_link;
 
 use crate::utils::markdown::{markdown_parser, render_markdown};
 use futures::{StreamExt, stream};
