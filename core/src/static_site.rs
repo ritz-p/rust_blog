@@ -187,6 +187,7 @@ mod slug_tests {
             updated_at: Set(Utc::now()),
             table_of_contents: Set(false),
             deprecated: Set(false),
+            series: Set(None),
             successor: Set(None),
             ..Default::default()
         }
@@ -493,6 +494,10 @@ async fn export_article_pages(
         {
             ctx.insert("pending_successor_url", &static_article_url(slug));
         }
+        ctx.insert(
+            "series",
+            &crate::series::contents(article, &articles, Utc::now(), true),
+        );
         ctx.insert("successor", &successor);
         ctx.insert("deprecated", &article.deprecated);
         ctx.insert(
@@ -1367,6 +1372,7 @@ mod tests {
                 icatch_path: Set(None),
                 table_of_contents: Set(false),
                 deprecated: Set(false),
+                series: Set(None),
                 successor: Set(None),
                 adsense_sidebar: Set(false),
                 adsense_auto_ads: Set(false),
@@ -1546,6 +1552,7 @@ mod tests {
             icatch_path: None,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,

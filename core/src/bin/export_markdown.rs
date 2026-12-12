@@ -16,6 +16,8 @@ struct ArticleMatter<'a> {
     table_of_contents: bool,
     deprecated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    series: Option<&'a rust_blog::series::Series>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     successor: Option<&'a str>,
     adsense_sidebar: bool,
     adsense_auto_ads: bool,
@@ -71,6 +73,7 @@ async fn documents(db: &impl ConnectionTrait) -> Result<Vec<(PathBuf, String)>> 
             slug: &model.slug,
             table_of_contents: model.table_of_contents,
             deprecated: model.deprecated,
+            series: model.series.as_ref(),
             successor: model.successor.as_deref(),
             adsense_sidebar: model.adsense_sidebar,
             adsense_auto_ads: model.adsense_auto_ads,
@@ -229,7 +232,7 @@ mod tests {
             db.execute(backend.build(&statement)).await.unwrap();
         }
         assert!(documents(&db).await.unwrap().is_empty());
-        let matter: FrontMatter = serde_yaml::from_str("title: 'Test: 日本語 --- test'\nslug: test-export\ntable_of_contents: true\ndeprecated: true\nadsense_sidebar: true\nadsense_auto_ads: true\ncreated_at: 2026-01-01T00:00:00Z\ntags: [Rust]\ncategories: [Dev]\n").unwrap();
+        let matter: FrontMatter = serde_yaml::from_str("title: 'Test: 日本語 --- test'\nslug: test-export\nseries: { id: example, title: Example, order: 3 }\ntable_of_contents: true\ndeprecated: true\nadsense_sidebar: true\nadsense_auto_ads: true\ncreated_at: 2026-01-01T00:00:00Z\ntags: [Rust]\ncategories: [Dev]\n").unwrap();
         let body = "\n# Body\n---\n```rust\nfn main() {}\n```\n";
         let id = seed_article(&db, &matter, body).await.unwrap();
         seed_tag(&db, &matter, id).await.unwrap();
@@ -261,6 +264,7 @@ mod tests {
         );
         assert!(parsed.table_of_contents);
         assert!(parsed.deprecated);
+        assert_eq!(parsed.series, matter.series);
         assert!(parsed.adsense_sidebar);
         assert!(parsed.adsense_auto_ads);
         assert_eq!(exported_body, body);

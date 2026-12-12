@@ -13,6 +13,7 @@ pub struct FrontMatter {
     pub table_of_contents: bool,
     #[serde(default)]
     pub deprecated: bool,
+    pub series: Option<crate::series::Series>,
     pub successor: Option<String>,
     #[serde(default)]
     pub adsense_sidebar: bool,
@@ -51,6 +52,7 @@ impl FrontMatter {
             deleted,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,

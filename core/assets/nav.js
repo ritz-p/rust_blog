@@ -33,6 +33,26 @@ function highlightLines(code) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  const series = document.querySelector('[data-series-order]');
+  if (series) {
+    const order = Number(series.dataset.seriesOrder);
+    let prev, next;
+    for (const part of series.querySelectorAll('li[data-time]')) {
+      part.hidden = Number(part.dataset.time) > Date.now();
+      if (part.hidden) continue;
+      if (part.value < order) prev = part.firstElementChild;
+      if (part.value > order && !next) next = part.firstElementChild;
+    }
+    const links = series.querySelector('[data-series-links]');
+    links.replaceChildren();
+    for (const [label, part] of [['前の回', prev], ['次の回', next]]) {
+      if (!part) continue;
+      const link = document.createElement('a');
+      link.href = part.href;
+      link.textContent = label + '：' + part.textContent;
+      links.append(link, ' ');
+    }
+  }
   const theme = document.getElementById('theme-choice');
   if (theme) {
     theme.value = selectedTheme;
