@@ -118,6 +118,8 @@ pub async fn article_detail(
     } else {
         rust_blog::adsense::DEFAULT_CSP.as_str()
     };
+    let age_notice = config.age_notice(&article, chrono::Utc::now());
+
     let successor = if let Some(slug) = article.successor.as_deref() {
         get_article_by_slug(conn, slug).await.map_err(|_| Status::InternalServerError)?
             .map(|a| json!({"title": a.title, "url": format!("/posts/{}", crate::utils::url_segment(&a.slug))}))
@@ -138,6 +140,7 @@ pub async fn article_detail(
             content_html: content,
             successor: successor,
             listing: navigation.article_listing(&article.section, false),
+            age_notice: age_notice,
             deprecated: article.deprecated,
             created_at: created_at,
             updated_at: updated_at,
@@ -251,6 +254,7 @@ mod tests {
             .manage(rust_blog::sections::Navigation::default())
             .manage(AdSense::from_config(&map).unwrap())
             .manage(CommonConfig {
+                age_notice_days: None,
                 articles_per_page: 10,
                 site_name: Some("Test".into()),
                 description: None,
@@ -316,6 +320,7 @@ mod tests {
         .manage(rust_blog::sections::Navigation::default())
         .manage(rust_blog::adsense::AdSense::default())
         .manage(CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Fixture tests".into()),
             description: None,
@@ -454,6 +459,7 @@ mod tests {
         .manage(rust_blog::sections::Navigation::default())
         .manage(rust_blog::adsense::AdSense::default())
         .manage(CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Test Blog".to_owned()),
             description: None,

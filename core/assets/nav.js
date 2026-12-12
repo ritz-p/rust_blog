@@ -41,6 +41,9 @@ document.addEventListener('DOMContentLoaded', () => {
       try { window.localStorage.setItem('theme', theme.value); } catch { /* Storage is optional. */ }
     });
   }
+  const ageNotice = document.querySelector('[data-age-at]');
+  if (ageNotice) ageNotice.hidden = Date.now() < Number(ageNotice.dataset.ageAt);
+
   const back = document.querySelector('[data-return-listing]');
   if (back && new URLSearchParams(window.location.search).get('from') === 'all') {
     const all = document.querySelector('.article-tabs a[href="/all"], .article-tabs a[href="/all/"]');

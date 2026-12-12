@@ -4,6 +4,7 @@ use std::{collections::HashMap, fs, path::Path};
 
 #[derive(Debug, Deserialize)]
 pub struct CommonConfig {
+    pub age_notice_days: Option<std::num::NonZeroU32>,
     pub articles_per_page: u64,
     pub site_name: Option<String>,
     pub description: Option<String>,
@@ -55,6 +56,32 @@ pub fn load_config() -> HashMap<String, String> {
     let path =
         std::env::var("RUST_BLOG_CONFIG_PATH").unwrap_or_else(|_| "blog_config.toml".to_string());
     load_config_from_file(path)
+}
+
+pub fn age_notice_days(map: &HashMap<String, String>) -> Result<Option<std::num::NonZeroU32>> {
+    map.get("age_notice_days")
+        .map(|s| {
+            s.parse()
+                .context("age_notice_days must be a positive integer")
+        })
+        .transpose()
+}
+
+impl CommonConfig {
+    pub fn age_notice(
+        &self,
+        article: &crate::entity::article::Model,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Option<serde_json::Value> {
+        let days = self.age_notice_days?.get();
+        if article.deprecated {
+            return None;
+        }
+        let due = article
+            .created_at
+            .checked_add_signed(chrono::TimeDelta::days(i64::from(days)))?;
+        Some(serde_json::json!({"days":days,"at":due.timestamp_millis(),"visible":now >= due}))
+    }
 }
 
 pub fn articles_per_page(map: &HashMap<String, String>) -> u64 {
@@ -243,5 +270,35 @@ site_name = "My Site"
             map.get("favicon_path"),
             Some(&"/icon/rust-logo-128x128-blk.png".to_string())
         );
+    }
+}
+
+#[cfg(test)]
+mod age_tests {
+    use super::*;
+    #[test]
+    fn validates_days_and_changes_notice_at_the_threshold() {
+        for v in ["0", "-1", "1.5", "ten"] {
+            assert!(
+                age_notice_days(&HashMap::from([("age_notice_days".into(), v.into())])).is_err()
+            );
+        }
+        let mut config: CommonConfig = toml::from_str("articles_per_page = 10").unwrap();
+        let mut article: crate::entity::article::Model = serde_json::from_value(serde_json::json!({
+            "id":1,"title":"post","slug":"post","content":"","section":"blog","created_at":"2026-01-01T12:00:00Z","updated_at":"2026-01-01T12:00:00Z","table_of_contents":false,"deprecated":false,"adsense_sidebar":false,"adsense_auto_ads":false
+        })).unwrap();
+        let due = article.created_at + chrono::TimeDelta::days(1);
+        assert!(config.age_notice(&article, due).is_none());
+        config.age_notice_days = std::num::NonZeroU32::new(1);
+        for (offset, visible) in [(-1, false), (0, true), (1, true)] {
+            assert_eq!(
+                config
+                    .age_notice(&article, due + chrono::TimeDelta::seconds(offset))
+                    .unwrap()["visible"],
+                visible
+            );
+        }
+        article.deprecated = true;
+        assert!(config.age_notice(&article, due).is_none());
     }
 }
