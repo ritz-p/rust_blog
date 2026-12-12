@@ -121,12 +121,14 @@ mod tests {
             icatch_path: None,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,
             section: "blog".into(),
         };
         let mut config = CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: None,
             description: None,

@@ -84,6 +84,7 @@ pub async fn export_site(
     write_static_assets(out_dir, &paths.content_dir, config_map)?;
 
     let config = CommonConfig {
+        age_notice_days: crate::utils::config::age_notice_days(config_map)?,
         articles_per_page: crate::utils::config::articles_per_page(config_map),
         site_name: config_map.get("site_name").cloned(),
         description: config_map.get("description").cloned(),
@@ -109,6 +110,24 @@ pub async fn export_site(
         "/all/"
     };
     export_index_pages(&tera, db, &config, out_dir, all_index_url).await?;
+    let mut number = 1;
+    loop {
+        let (listing, page) =
+            crate::updated::listing(db, &config, number, export_started, true).await?;
+        let mut ctx = base_context(&config);
+        ctx.extend(listing);
+        let directory = out_dir.join("all/updated");
+        let directory = if number == 1 {
+            directory
+        } else {
+            directory.join(format!("page/{number}"))
+        };
+        render_to_path(&tera, "updated", &ctx, &directory.join("index.html"))?;
+        if !page.has_next {
+            break;
+        }
+        number = page.next_page;
+    }
     let adsense = crate::adsense::AdSense::from_config(config_map)?;
     if let Some(body) = adsense.ads_txt() {
         fs::write(out_dir.join("ads.txt"), body)?;
@@ -187,6 +206,7 @@ mod slug_tests {
             updated_at: Set(Utc::now()),
             table_of_contents: Set(false),
             deprecated: Set(false),
+            series: Set(None),
             successor: Set(None),
             ..Default::default()
         }
@@ -234,6 +254,7 @@ async fn export_search_index(
             .collect();
         let categories: Vec<_> = get_categories_by_article(db, article).await?.into_iter().map(|category| json!({"name": category.name, "url": static_category_url(&category.slug, "created_at", 1)})).collect();
         records.push(json!({
+            "was_updated": article.updated_at > article.created_at,
             "published_at": article.created_at.timestamp() * 1000 + i64::from(article.created_at.timestamp_subsec_nanos().div_ceil(1_000_000)),
             "updated_at_ms": article.updated_at.timestamp_millis(),
             "section": article.section,
@@ -478,6 +499,7 @@ async fn export_article_pages(
         } else {
             content
         };
+        ctx.insert("markdown_source", &article.content);
         ctx.insert("content_html", &content);
         ctx.insert(
             "listing",
@@ -493,7 +515,12 @@ async fn export_article_pages(
         {
             ctx.insert("pending_successor_url", &static_article_url(slug));
         }
+        ctx.insert(
+            "series",
+            &crate::series::contents(article, &articles, Utc::now(), true),
+        );
         ctx.insert("successor", &successor);
+        ctx.insert("age_notice", &config.age_notice(article, Utc::now()));
         ctx.insert("deprecated", &article.deprecated);
         ctx.insert(
             "created_at",
@@ -1254,6 +1281,8 @@ mod tests {
             super::export_site(&db, &config, &out, &paths)
                 .await
                 .unwrap();
+            let recent = fs::read_to_string(out.join("all/updated/index.html")).unwrap();
+            assert_eq!(recent.contains("Scheduled secret title"), published);
             let sitemap = fs::read_to_string(out.join("sitemap.xml")).unwrap();
             let feed = fs::read_to_string(out.join("feed.xml")).unwrap();
             assert_eq!(feed.contains("<entry>"), published);
@@ -1367,6 +1396,7 @@ mod tests {
                 icatch_path: Set(None),
                 table_of_contents: Set(false),
                 deprecated: Set(false),
+                series: Set(None),
                 successor: Set(None),
                 adsense_sidebar: Set(false),
                 adsense_auto_ads: Set(false),
@@ -1379,6 +1409,7 @@ mod tests {
         let root = temp_export_dir();
         fs::create_dir_all(&root).unwrap();
         let config = crate::utils::config::CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: None,
             description: None,
@@ -1546,6 +1577,7 @@ mod tests {
             icatch_path: None,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,
@@ -1558,6 +1590,7 @@ mod tests {
             .append_query_results([Vec::<category::Model>::new()])
             .into_connection();
         let config = CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Test Blog".to_owned()),
             description: None,

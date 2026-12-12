@@ -43,7 +43,7 @@ jobs:
 
       - name: Build export tools
         run: |
-          docker compose exec -T web cargo build --release --target x86_64-unknown-linux-gnu -p rust_blog --bin export --bin seed
+          docker compose exec -T web cargo build --release --target x86_64-unknown-linux-gnu -p rust_blog --bin export --bin seed --bin check_external_links
           docker compose exec -T web cargo build --release --target x86_64-unknown-linux-gnu -p migration --bin migration
 
       - name: Assemble export bundle
@@ -56,6 +56,7 @@ jobs:
           docker compose cp web:/tmp/rust-blog-target/x86_64-unknown-linux-gnu/release/export "${BUNDLE_DIR}/export"
           docker compose cp web:/tmp/rust-blog-target/x86_64-unknown-linux-gnu/release/seed "${BUNDLE_DIR}/seed"
           docker compose cp web:/tmp/rust-blog-target/x86_64-unknown-linux-gnu/release/migration "${BUNDLE_DIR}/migration"
+          docker compose cp web:/tmp/rust-blog-target/x86_64-unknown-linux-gnu/release/check_external_links "${BUNDLE_DIR}/check_external_links"
           cp -R templates/. "${BUNDLE_DIR}/templates/"
 
       - name: Package export bundle
