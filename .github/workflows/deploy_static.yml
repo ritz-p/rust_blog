@@ -1,9 +1,8 @@
 name: Export articles and deploy
 
 on:
-  schedule:
-    # Mondays at 09:07 JST (00:07 UTC).
-    - cron: "7 0 * * 1"
+  push:
+    branches: [release]
   workflow_dispatch:
     inputs:
       deploy:
@@ -29,7 +28,7 @@ concurrency:
 
 jobs:
   export:
-    if: ${{ github.event_name != 'schedule' || vars.STATIC_SCHEDULE_ENABLED == 'true' }}
+    if: ${{ github.event_name != 'push' || !github.event.deleted }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -68,7 +67,7 @@ jobs:
         run: docker compose down
 
   deploy:
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'schedule' && vars.STATIC_SCHEDULE_ENABLED == 'true') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && !github.event.deleted) }}
     needs: export
     runs-on: ubuntu-latest
     steps:
