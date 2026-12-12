@@ -603,6 +603,7 @@ mod integration_tests {
                 .unwrap();
         }
         let config = crate::utils::config::CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: None,
             description: None,
@@ -763,6 +764,7 @@ mod export_regression_tests {
 
     fn config() -> crate::utils::config::CommonConfig {
         crate::utils::config::CommonConfig {
+            age_notice_days: None,
             articles_per_page: 20,
             site_name: Some("Test".into()),
             description: None,

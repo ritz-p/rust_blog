@@ -84,6 +84,7 @@ pub async fn export_site(
     write_static_assets(out_dir, &paths.content_dir, config_map)?;
 
     let config = CommonConfig {
+        age_notice_days: crate::utils::config::age_notice_days(config_map)?,
         articles_per_page: crate::utils::config::articles_per_page(config_map),
         site_name: config_map.get("site_name").cloned(),
         description: config_map.get("description").cloned(),
@@ -500,6 +501,7 @@ async fn export_article_pages(
             &crate::series::contents(article, &articles, Utc::now(), true),
         );
         ctx.insert("successor", &successor);
+        ctx.insert("age_notice", &config.age_notice(article, Utc::now()));
         ctx.insert("deprecated", &article.deprecated);
         ctx.insert(
             "created_at",
@@ -1386,6 +1388,7 @@ mod tests {
         let root = temp_export_dir();
         fs::create_dir_all(&root).unwrap();
         let config = crate::utils::config::CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: None,
             description: None,
@@ -1566,6 +1569,7 @@ mod tests {
             .append_query_results([Vec::<category::Model>::new()])
             .into_connection();
         let config = CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Test Blog".to_owned()),
             description: None,
