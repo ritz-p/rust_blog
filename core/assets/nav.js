@@ -63,6 +63,16 @@ document.addEventListener('DOMContentLoaded', () => {
     link.append(image);
   }
   for (const code of document.querySelectorAll('.content pre > code')) {
+    if (code.dataset.mermaid) {
+      const diagram = document.createElement('div');
+      diagram.className = 'mermaid-diagram';
+      diagram.tabIndex = 0;
+      const image = document.createElement('img');
+      image.alt = 'Mermaid 図（ソースは以下に表示）';
+      image.src = 'data:image/svg+xml;base64,' + code.dataset.mermaid;
+      diagram.append(image);
+      code.parentElement.before(diagram);
+    }
     const toolbar = document.createElement('div');
     toolbar.className = 'code-toolbar';
     const label = document.createElement('span');

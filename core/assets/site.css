@@ -682,3 +682,6 @@ mark { color: light-dark(#302405, #fff1b9); background: light-dark(#ffe38d, #664
 .navbar-brand { min-width: 0; }
 .navbar-brand .site-name { display: block; align-self: center; min-width: 0; max-width: min(60vw, 28rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .navbar-burger { flex-shrink: 0; }
+
+.mermaid-diagram { overflow-x: auto; background: white; }
+.article-page .content .mermaid-diagram img { max-width: none; }
