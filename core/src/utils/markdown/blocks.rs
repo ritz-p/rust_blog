@@ -5,14 +5,54 @@ pub(crate) fn expand(input: &str) -> Cow<'_, str> {
     details(input, true)
 }
 
+fn literal_html(html: &str, end: &mut Option<&'static str>) -> bool {
+    let protected = end.is_some();
+    if !html.contains('<') && *end != Some("-->") {
+        return protected;
+    }
+    let lower = html.to_ascii_lowercase();
+    let mut rest = lower.as_str();
+    loop {
+        if let Some(close) = *end {
+            let Some((_, tail)) = rest.split_once(close) else {
+                return true;
+            };
+            *end = None;
+            rest = tail;
+        }
+        let Some((_, tag)) = rest.split_once('<') else {
+            return protected;
+        };
+        rest = tag;
+        if let Some(tail) = tag.strip_prefix("!--") {
+            *end = Some("-->");
+            rest = tail;
+            continue;
+        }
+        let name = tag
+            .split(|c: char| c.is_ascii_whitespace() || c == '>')
+            .next();
+        *end = match name {
+            Some("pre") => Some("</pre>"),
+            Some("script") => Some("</script>"),
+            Some("style") => Some("</style>"),
+            Some("textarea") => Some("</textarea>"),
+            _ => None,
+        };
+    }
+}
+
 pub(crate) fn details(input: &str, html: bool) -> Cow<'_, str> {
     if !input.contains(":::details ") {
         return Cow::Borrowed(input);
     }
+    let mut html_end = None;
     let mut protected = super::markdown_parser(input)
         .into_offset_iter()
-        .filter_map(|(event, range)| {
-            matches!(event, Event::Start(Tag::CodeBlock(_)) | Event::Code(_)).then_some(range)
+        .filter_map(|(event, range)| match event {
+            Event::Start(Tag::CodeBlock(_)) | Event::Code(_) => Some(range),
+            Event::Html(raw) if literal_html(&raw, &mut html_end) => Some(range),
+            _ => None,
         })
         .peekable();
     let mut starts = Vec::new();
@@ -74,6 +114,27 @@ pub(crate) fn details(input: &str, html: bool) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn details_ignore_markers_inside_literal_html_only() {
+        for raw in [
+            "<!--\n:::\n-->",
+            "<pre class=\"example\">\n:::details nested\n</pre>",
+            "<div><PRE>\n:::\n</PRE></div>",
+            "<textarea>\n:::\n</textarea>",
+            "<script>\n:::\n</script>",
+            "<style>\n:::\n</style>",
+        ] {
+            let input = format!(":::details A\n\n{raw}\nbody\n:::\n\nafter");
+            let expanded = super::expand(&input);
+            let (inside, outside) = expanded.split_once("</details>").unwrap();
+            assert!(inside.contains(raw) && inside.trim_end().ends_with("body"));
+            assert_eq!(outside.trim(), "after");
+            let plain = super::details(&input, false);
+            assert!(plain.contains(raw));
+            assert_eq!(plain.matches(":::").count(), raw.matches(":::").count());
+        }
+    }
+
     #[test]
     fn details_preserve_markdown_code_and_unclosed_blocks() {
         let html = super::super::markdown_to_html(
