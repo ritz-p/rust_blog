@@ -61,7 +61,8 @@ where
     F: Fn(Url) -> Fut,
     Fut: Future<Output = Option<Preview>>,
 {
-    let mut events: Vec<_> = markdown_parser(markdown).collect();
+    let expanded = crate::utils::markdown::blocks::expand(markdown);
+    let mut events: Vec<_> = markdown_parser(&expanded).collect();
     let candidates = (0..events.len()).filter_map(|i| standalone_url(&events, i));
     let cards: Vec<_> = stream::iter(candidates)
         .map(|(range, text, url)| {

@@ -1,3 +1,4 @@
+pub(crate) mod blocks;
 mod footnotes;
 pub mod to_text;
 mod toc;
@@ -38,7 +39,7 @@ pub(crate) fn markdown_parser(input: &str) -> Parser<'_, '_> {
 }
 
 pub fn markdown_to_html(input: &str) -> String {
-    render_markdown(markdown_parser(input))
+    render_markdown(markdown_parser(&blocks::expand(input)))
 }
 
 pub(crate) fn render_markdown<'a>(mut parser: impl Iterator<Item = Event<'a>>) -> String {
@@ -156,6 +157,7 @@ fn highlight_code(code: &str, syntax: &SyntaxReference, syntax_set: &SyntaxSet) 
 
 fn sanitize_html(html: &str) -> String {
     Builder::default()
+        .add_tags(&["details", "summary"])
         .add_tag_attributes("span", &["class"])
         .add_tag_attributes(
             "code",
@@ -182,7 +184,8 @@ pub fn markdown_to_text(markdown: &str) -> String {
             None
         }
     };
-    let parser = Parser::new_with_broken_link_callback(markdown, options, Some(&mut broken_link));
+    let plain = blocks::details(markdown, false);
+    let parser = Parser::new_with_broken_link_callback(&plain, options, Some(&mut broken_link));
     let mut tags_stack = Vec::new();
     let mut buffer = String::new();
 
