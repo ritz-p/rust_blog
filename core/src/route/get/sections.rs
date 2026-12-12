@@ -40,6 +40,19 @@ pub struct ListingQuery {
     month: Option<u32>,
 }
 
+#[get("/all/updated?<page>")]
+pub async fn updated(
+    config: &State<CommonConfig>,
+    db: &State<DatabaseConnection>,
+    page: Option<u64>,
+) -> Result<Template, Status> {
+    let (context, _) =
+        rust_blog::updated::listing(db, config, page.unwrap_or(1), chrono::Utc::now(), false)
+            .await
+            .map_err(|_| Status::InternalServerError)?;
+    Ok(Template::render("updated", context.into_json()))
+}
+
 #[get("/all?<query..>")]
 pub async fn all(
     config: &State<CommonConfig>,

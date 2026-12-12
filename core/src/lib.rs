@@ -12,4 +12,5 @@ pub mod seed;
 pub mod series;
 pub mod slug;
 pub mod static_site;
+pub mod updated;
 pub mod utils;
