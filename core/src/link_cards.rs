@@ -80,7 +80,10 @@ where
     render_markdown(events.into_iter())
 }
 
-fn standalone_url(events: &[Event<'_>], start: usize) -> Option<(Range<usize>, String, Url)> {
+pub(crate) fn standalone_url(
+    events: &[Event<'_>],
+    start: usize,
+) -> Option<(Range<usize>, String, Url)> {
     let Event::Start(container @ (Tag::Paragraph | Tag::Item)) = &events[start] else {
         return None;
     };

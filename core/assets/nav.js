@@ -33,6 +33,11 @@ function highlightLines(code) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  const references = document.querySelector('[data-backlinks]');
+  if (references) {
+    for (const item of references.querySelectorAll('li[data-time]')) item.hidden = Number(item.dataset.time) > Date.now();
+    references.hidden = !references.querySelector('li:not([hidden])');
+  }
   const series = document.querySelector('[data-series-order]');
   if (series) {
     const order = Number(series.dataset.seriesOrder);

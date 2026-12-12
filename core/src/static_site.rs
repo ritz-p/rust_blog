@@ -428,6 +428,8 @@ async fn export_article_pages(
         .filter(|article| article.created_at <= Utc::now())
         .cloned()
         .collect();
+    let references =
+        crate::backlinks::index(&articles, config.public_url.as_deref(), Utc::now(), true)?;
     let previews = crate::link_cards::ExportPreviews::new(cache_dir);
     for article in &articles {
         let current_index = published.iter().position(|a| a.id == article.id);
@@ -498,6 +500,12 @@ async fn export_article_pages(
             "series",
             &crate::series::contents(article, &articles, Utc::now(), true),
         );
+        let backlinks = references
+            .get(&article.slug)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        ctx.insert("backlinks", backlinks);
+        ctx.insert("has_backlinks", &backlinks.iter().any(|r| r.visible));
         ctx.insert("successor", &successor);
         ctx.insert("deprecated", &article.deprecated);
         ctx.insert(

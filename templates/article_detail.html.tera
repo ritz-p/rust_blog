@@ -27,6 +27,12 @@
       {{ categories_macro::input(items=categories) }}
       {{ tags_macro::input(items=tags) }}
       <hr>
+      {% if backlinks %}
+      <nav aria-label="この記事を参照している記事" data-backlinks{% if not has_backlinks %} hidden{% endif %}>
+        <h2>この記事を参照している記事</h2>
+        <ul>{% for item in backlinks %}<li data-time="{{ item.timestamp }}"{% if not item.visible %} hidden{% endif %}><a href="{{ item.url }}">{{ item.title | escape | safe }}</a></li>{% endfor %}</ul>
+      </nav>
+      {% endif %}
       {% if series %}
       <nav aria-label="連載" data-series-order="{{ series.order }}">
         <h2>連載「{{ series.title | escape | safe }}」</h2>
