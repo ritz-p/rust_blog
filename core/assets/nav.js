@@ -142,6 +142,38 @@ document.addEventListener('DOMContentLoaded', () => {
     link.setAttribute('aria-label', '見出しへのリンク');
     heading.append(link);
   }
+  const source = document.querySelector('dialog.markdown-source');
+  const showSource = document.querySelector('[data-show-markdown]');
+  if (source && showSource && typeof source.showModal === 'function') {
+    const code = source.querySelector('code');
+    const status = source.querySelector('[role="status"]');
+    let scrollY;
+    showSource.hidden = false;
+    showSource.addEventListener('click', () => {
+      scrollY = window.scrollY;
+      code.textContent = JSON.parse(source.dataset.source);
+      status.textContent = '';
+      source.showModal();
+    });
+    source.addEventListener('close', () => {
+      showSource.focus({ preventScroll: true });
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    });
+    source.querySelector('[data-copy-markdown]').addEventListener('click', async () => {
+      try {
+        await window.navigator.clipboard.writeText(code.textContent);
+        status.textContent = 'コピーしました。';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = '選択した本文を手動でコピーしてください。';
+      }
+    });
+  }
+
   const burgers = Array.prototype.slice.call(document.querySelectorAll('.navbar-burger'), 0);
   burgers.forEach((el) => {
     el.addEventListener('click', () => {

@@ -275,7 +275,7 @@ mod tests {
             rust_blog::seed::markdown::parse_markdown_to_front_matter(&root.join(&output[0].0))
                 .unwrap();
         assert_eq!(reparsed.title, matter.title);
-        assert_eq!(reparsed_body, body.trim_start());
+        assert_eq!(reparsed_body, body);
         assert_eq!(
             seed_article(&db, &reparsed, &reparsed_body).await.unwrap(),
             id
