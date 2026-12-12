@@ -52,7 +52,7 @@ pub fn parse_markdown_to_fixed_content_matter(
     Ok((fixed_content_matter, body))
 }
 
-fn split_front_matter(text: &str) -> Result<(&str, &str), std::io::Error> {
+pub fn split_front_matter(text: &str) -> Result<(&str, &str), std::io::Error> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let missing = || std::io::Error::new(std::io::ErrorKind::InvalidData, "FrontMatter not found");
     let mut lines = text.split_inclusive('\n');
