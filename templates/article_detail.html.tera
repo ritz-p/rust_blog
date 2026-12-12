@@ -17,6 +17,16 @@
   <div class="column is-8">
     <article class="article-page" aria-labelledby="post-title">
       {% include "partial/article_header" %}
+      {% if markdown_source is defined %}
+      <button class="button is-small" type="button" data-show-markdown hidden>Markdown を表示</button>
+      <dialog class="markdown-source" aria-labelledby="source-title" data-source="{{ markdown_source | json_encode | escape | safe }}">
+        <h2 id="source-title">Markdown 原文</h2>
+        <form method="dialog"><button class="button" autofocus>通常表示に戻る</button>
+          <button type="button" class="button" data-copy-markdown>本文をコピー</button>
+        </form>
+        <p role="status"></p><pre><code></code></pre>
+      </dialog>
+      {% endif %}
       {% if deprecated %}
       <aside class="notification article-deprecated" role="note"{% if pending_successor_url %} data-pending-successor="{{ pending_successor_url }}"{% endif %}>この記事の内容は古いです{% if successor %}。後継記事「<a href="{{ successor.url }}">{{ successor.title }}</a>」をご覧ください。{% endif %}</aside>
       {% endif %}

@@ -38,7 +38,7 @@ pub fn parse_markdown_to_front_matter(
     let text = fs::read_to_string(path)?;
     let (yaml, body) = split_front_matter(&text)?;
     let front_matter = serde_yaml::from_str(yaml)?;
-    let body = body.trim_start().to_string();
+    let body = body.to_owned();
     Ok((front_matter, body))
 }
 
