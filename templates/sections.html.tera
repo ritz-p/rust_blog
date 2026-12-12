@@ -2,6 +2,7 @@
 {% block title %}{{ tab_title }} - {{ site_name }}{% endblock title %}
 {% block content %}
 <h1 class="title">{{ tab_title }}</h1>
+<p><a href="/all/updated{% if static_listings %}/{% endif %}">最近更新した記事</a></p>
 {% include "partial/period_filter" %}
 {% if active_tab == "all" %}<p class="mb-5"><a href="{{ search_url }}">記事を検索</a></p>{% endif %}
 <div data-static-listing{% if static_listings %} data-per="{{ listing_per }}" data-section="{{ active_tab }}" data-period="{{ listing_period | default(value='') }}"{% endif %}>

@@ -78,6 +78,7 @@ pub async fn launch(
         .manage(redirects)
         .manage(db)
         .manage(CommonConfig {
+            age_notice_days: crate::utils::config::age_notice_days(&config_map)?,
             articles_per_page: crate::utils::config::articles_per_page(&config_map),
             site_name: config_map.get("site_name").cloned(),
             description: config_map.get("description").cloned(),
@@ -100,6 +101,7 @@ pub async fn launch(
                 fixed_content_detail,
                 index,
                 search,
+                get::sections::updated,
                 index_archive,
                 index_archive_page,
                 article_detail,

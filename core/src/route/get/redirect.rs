@@ -115,6 +115,7 @@ mod tests {
             .manage(rust_blog::adsense::AdSense::default())
             .manage(rust_blog::sections::Navigation::default())
             .manage(crate::utils::config::CommonConfig {
+                age_notice_days: None,
                 articles_per_page: 10,
                 site_name: Some("Test Blog".into()),
                 description: None,
