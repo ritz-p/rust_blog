@@ -1,0 +1,16 @@
+{% extends "partial/base" %}
+{% block title %}最近更新した記事{% endblock title %}
+{% block content %}
+<h1 class="title">最近更新した記事</h1>
+<div data-static-listing data-updated-list{% if static_listings %} data-per="{{ listing_per }}"{% endif %}>
+<div class="article-list">
+{% for article in articles %}
+  <article class="article-card"><div class="article-card-body">
+    <p>公開日 <time datetime="{{ article.created_at }}">{{ article.created_at | truncate(length=10,end="") }}</time> / 更新日 <time datetime="{{ article.updated_at }}">{{ article.updated_at | truncate(length=10,end="") }}</time></p>
+    <h2 class="article-card-title"><a href="{{ article.url | escape | safe }}">{{ article.title | escape | safe }}</a></h2>
+  </div></article>
+{% else %}<p>まだ記事がありません。</p>{% endfor %}
+</div>
+{% include "partial/page" %}
+</div>
+{% endblock content %}
