@@ -36,11 +36,33 @@ async fn run_with_config(
     let mut succeeded = 0;
     let mut slug_errors = validate_input_slugs(config);
     let mut live = std::collections::HashSet::new();
+    let mut series_orders = std::collections::HashMap::new();
+    let mut series_titles = std::collections::HashMap::new();
     let mut successors = Vec::new();
     for path in markdown_files(&config.article_path).flatten() {
         if let Ok((matter, _)) = parse_markdown_to_front_matter(&path)
             && !matter.deleted
         {
+            if let Some(series) = matter.series {
+                if series.id.trim().is_empty() || series.title.trim().is_empty() {
+                    slug_errors.insert(path.clone(), "series id and title must be nonempty".into());
+                }
+                if let Some(first) =
+                    series_orders.insert((series.id.clone(), series.order), path.clone())
+                {
+                    let message =
+                        format!("duplicate order {} for series {}", series.order, series.id);
+                    slug_errors.insert(first, message.clone());
+                    slug_errors.insert(path.clone(), message);
+                }
+                let (title, first) = series_titles
+                    .entry(series.id)
+                    .or_insert_with(|| (series.title.clone(), path.clone()));
+                if series.title != *title {
+                    slug_errors.insert(first.clone(), "conflicting series titles".into());
+                    slug_errors.insert(path.clone(), "conflicting series titles".into());
+                }
+            }
             if let Some(target) = matter.successor {
                 successors.push((path, matter.slug.clone(), target));
             }
