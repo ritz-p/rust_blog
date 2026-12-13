@@ -7,6 +7,10 @@ pub mod markdown;
 pub mod metadata;
 pub mod search;
 
+pub(crate) fn publication_millis(at: DateTime<Utc>) -> i64 {
+    at.timestamp() * 1000 + i64::from(at.timestamp_subsec_nanos().div_ceil(1_000_000))
+}
+
 pub fn url_segment(value: &str) -> String {
     use std::fmt::Write;
     let mut result = String::new();
