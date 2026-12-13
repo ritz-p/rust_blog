@@ -9,7 +9,7 @@ COPY --chmod=755 docker/dev-entrypoint.sh /usr/local/bin/dev-entrypoint.sh
 RUN mkdir -p /home/vscode/.cargo /home/vscode/.cargo/target /home/vscode/.rustup && chown -R 1000:1000 /home/vscode/.cargo /home/vscode/.rustup
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    sqlite3 mold clang pkg-config git ca-certificates gnupg && \
+    sqlite3 libfaketime mold clang pkg-config git ca-certificates gnupg && \
     curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y --no-install-recommends nodejs && \
     npm i -g @openai/codex && \

@@ -49,12 +49,13 @@ Markdown のリンク・見出しなどの lint、記事 front matter の検証�
 docker compose exec web npm ci
 docker compose exec web npm run check
 docker compose exec web cargo run -p rust_blog --bin format_markdown -- --check content/articles
-docker compose exec web sh docker/export-articles.sh
+docker compose exec web sh docker/build-check-tools.sh
+docker compose exec -e RUST_BLOG_TOOLS_DIR=.ci-tools web sh docker/export-articles.sh
 docker compose up -d --force-recreate static
-docker compose exec -e STATIC_SITE_URL=http://static web npm run test:js
+docker compose exec -e STATIC_SITE_URL=http://static -e RUST_BLOG_TOOLS_DIR=.ci-tools web npm run test:js
 ```
 
-`npm run check` のみでは静的配信テストをスキップします。配信も確認する場合は上記の export・static 起動後に `STATIC_SITE_URL` を指定してください。
+`npm run check` のみでは静的配信と実行ファイルを使うテストをスキップします。`STATIC_SITE_URL` で配信先、`RUST_BLOG_TOOLS_DIR` で検証用の実行ファイルの場所を指定します。月替わりの予約公開テストは `libfaketime` を使用するため、導入前の web イメージは再ビルドしてください。
 
 ## 静的出力
 
