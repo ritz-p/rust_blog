@@ -11,3 +11,12 @@ Plan: 2 to add.
 ````
 
 クリック、タップ、または見出しにフォーカスして Enter・Space で開閉します。
+
+## 本文中の注記
+
+引用の最初の行に `[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]`、`[!CAUTION]` を指定できます。続く引用には通常の Markdown を使用できます。
+
+```markdown
+> [!WARNING]
+> この操作の前に、現在の設定を保存してください。
+```
