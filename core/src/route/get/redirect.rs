@@ -153,7 +153,10 @@ mod tests {
                 let response = client.get(url).dispatch().await;
                 assert_eq!(response.status(), Status::Ok, "{url}");
                 assert!(response.headers().get_one("Location").is_none());
-                assert!(response.into_string().await.unwrap().contains(title));
+                let html = response.into_string().await.unwrap();
+                assert!(html.contains(title));
+                assert_eq!(html.contains("<dt>公開日</dt>"), url.starts_with("/posts/"));
+                assert!(html.contains("更新日"));
             }
             for url in ["/posts/missing", "/missing"] {
                 assert_eq!(client.get(url).dispatch().await.status(), Status::NotFound);
