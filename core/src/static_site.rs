@@ -255,7 +255,7 @@ async fn export_search_index(
         let categories: Vec<_> = get_categories_by_article(db, article).await?.into_iter().map(|category| json!({"name": category.name, "url": static_category_url(&category.slug, "created_at", 1)})).collect();
         records.push(json!({
             "was_updated": article.updated_at > article.created_at,
-            "published_at": article.created_at.timestamp() * 1000 + i64::from(article.created_at.timestamp_subsec_nanos().div_ceil(1_000_000)),
+            "published_at": crate::utils::publication_millis(article.created_at),
             "updated_at_ms": article.updated_at.timestamp_millis(),
             "section": article.section,
             "tags": tags,
@@ -280,15 +280,7 @@ async fn export_search_index(
         .iter()
         .rev()
         .find(|article| article.created_at > export_started)
-        .map(|article| {
-            article.created_at.timestamp() * 1000
-                + i64::from(
-                    article
-                        .created_at
-                        .timestamp_subsec_nanos()
-                        .div_ceil(1_000_000),
-                )
-        }))
+        .map(|article| crate::utils::publication_millis(article.created_at)))
 }
 
 async fn export_index_pages(
@@ -1388,7 +1380,7 @@ mod tests {
         }
         for (id, title, created_at) in [
             (1, "Rust 入門", "2025-12-31T15:00:00Z"),
-            (2, "Future secret", "2099-01-01T00:00:00Z"),
+            (2, "Future secret", "2099-01-01T00:00:00.000500Z"),
         ] {
             let date = chrono::DateTime::parse_from_rfc3339(created_at)
                 .unwrap()
@@ -1426,7 +1418,8 @@ mod tests {
             favicon_path: None,
             public_url: Some("https://example.com".into()),
         };
-        super::export_search_index(&db, &config, &root, chrono::Utc::now())
+        let now = chrono::DateTime::from_timestamp(4_070_908_800, 0).unwrap();
+        let next = super::export_search_index(&db, &config, &root, now)
             .await
             .unwrap();
         let data: serde_json::Value =
@@ -1441,7 +1434,32 @@ mod tests {
                 .unwrap()
                 .contains("rust 入門\n概要\n")
         );
-        assert!(data[0]["published_at"].as_i64().unwrap() > chrono::Utc::now().timestamp_millis());
+        let due = now.timestamp_millis() + 1;
+        assert_eq!(next, Some(due));
+        assert_eq!(data[0]["published_at"], due);
+        assert_eq!(data[1]["published_at"], 1_767_193_200_000_i64);
+        let mut source = article::Entity::find_by_id(2)
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        source.content = "[target](/posts/target/)".into();
+        source.series = Some(crate::series::Series {
+            id: "intro".into(),
+            title: "Intro".into(),
+            order: 1.try_into().unwrap(),
+        });
+        let articles = std::slice::from_ref(&source);
+        let series = crate::series::contents(&source, articles, now, true).unwrap();
+        let refs = crate::backlinks::index(articles, None, now, true).unwrap();
+        assert_eq!(series["items"][0]["time"], due);
+        assert_eq!(
+            serde_json::to_value(&refs["target"][0]).unwrap()["timestamp"],
+            due
+        );
+        assert!(!refs["target"][0].visible);
+        let later = now + chrono::Duration::milliseconds(1);
+        assert!(crate::backlinks::index(articles, None, later, true).unwrap()["target"][0].visible);
         article::Entity::delete_many().exec(&db).await.unwrap();
         super::export_search_index(&db, &config, &root, chrono::Utc::now())
             .await

@@ -30,7 +30,7 @@ pub fn contents(
     let item = |a: &article::Model| {
         json!({
             "title": a.title, "url": format!("/posts/{}{}", crate::utils::url_segment(&a.slug), if is_static { "/" } else { "" }),
-            "order": a.series.as_ref().map(|s| s.order), "time": a.created_at.timestamp_millis(), "visible": a.created_at <= now, "current": a.id == current.id
+            "order": a.series.as_ref().map(|s| s.order), "time": crate::utils::publication_millis(a.created_at), "visible": a.created_at <= now, "current": a.id == current.id
         })
     };
     Some(json!({

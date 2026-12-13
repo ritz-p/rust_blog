@@ -75,7 +75,7 @@ pub fn index<'a>(
                 } else {
                     path.trim_end_matches('/').into()
                 },
-                timestamp: article.created_at.timestamp_millis(),
+                timestamp: crate::utils::publication_millis(article.created_at),
                 visible: article.created_at <= now,
             });
         }
