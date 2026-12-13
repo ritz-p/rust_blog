@@ -210,6 +210,25 @@ test('all-period selection preserves search without changing the clear-search de
   }
 });
 
+test('scheduled taxonomy pages preserve publication order for tied update times', async t => {
+  const rows = [4, 2, 3, 1].map(id => ({
+    ...articles[0], url: `/posts/${id}/`, published_at: 100,
+    updated_at_ms: id === 3 ? 200 : 150,
+    tags: [{ url: '/tag/rust/' }], categories: [{ url: '/category/dev/' }],
+  }));
+  for (const [kind, slug] of [['tag', 'rust'], ['category', 'dev']]) {
+    const html = `<body data-schedule-at="100"><div data-static-listing data-per="2" data-taxonomy="${kind}"></div></body>`;
+    for (const [sort, expected] of [['', [4, 2, 3, 1]], ['updated/', [3, 4, 2, 1]]]) {
+      for (const page of [1, 2]) {
+        const query = `${kind}/${slug}/${sort}?page=${page}`;
+        const { document } = await browser(t, 'search.js', query, async () => ({ ok: true, json: async () => rows }), html, 100);
+        const paths = [...document.querySelectorAll('.article-card-title a')].map(a => a.pathname);
+        assert.deepEqual(paths, expected.slice(2 * page - 2, 2 * page).map(id => `/posts/${id}/`), query);
+      }
+    }
+  }
+});
+
 test('one static build reveals scheduled listings and search at the browser clock boundary', async t => {
   const due = Date.parse('2030-01-01T09:00:00+09:00');
   const records = [
