@@ -549,7 +549,7 @@ mark { color: light-dark(#302405, #fff1b9); background: light-dark(#ffe38d, #664
 
 .content pre code .syntax-keyword,
 .content pre code .syntax-storage {
-  color: light-dark(#cf222e, #ff929a);
+  color: light-dark(#b51c28, #ff929a);
 }
 
 .content pre code .syntax-constant,
@@ -559,7 +559,7 @@ mark { color: light-dark(#302405, #fff1b9); background: light-dark(#ffe38d, #664
 }
 
 .content pre code .syntax-entity.syntax-name.syntax-function {
-  color: light-dark(#8250df, #cfacff);
+  color: light-dark(#713ec9, #cfacff);
 }
 
 .content pre code .syntax-entity.syntax-name.syntax-type,
@@ -702,6 +702,6 @@ blockquote:has(.alert-caution) { --alert-color: #c44c55; }
 .article-page .content .mermaid-diagram img { max-width: none; }
 
 .code-comparison { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.diff-deleted { background: #b33b3b36; text-decoration: line-through; }
-.diff-added { background: #29885036; border-bottom: 2px solid #43894c; }
+.diff-deleted { background: light-dark(#ffe0e0, #452630); text-decoration: line-through; }
+.diff-added { background: light-dark(#daf4e1, #15372b); border-bottom: 2px solid #43894c; }
 @media (max-width: 768px) { .code-comparison { grid-template-columns: minmax(0, 1fr); } }
