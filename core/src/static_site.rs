@@ -573,10 +573,6 @@ async fn export_fixed_content_pages(
         ctx.insert("excerpt", &excerpt);
         ctx.insert("content_html", &markdown_to_html(&fixed_content.content));
         ctx.insert(
-            "created_at",
-            &format_datetime(fixed_content.created_at, config.timezone),
-        );
-        ctx.insert(
             "updated_at",
             &format_datetime(fixed_content.updated_at, config.timezone),
         );
@@ -1226,14 +1222,10 @@ fn is_reserved_root_dir(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    #[rocket::async_test]
-    async fn scheduled_articles_are_exported_early_and_discovered_when_due() {
-        use crate::{
-            entity::{article, article_category, article_tag, category, fixed_content, tag},
-            seed::article::{seed_article, seed_category, seed_tag},
-            utils::front_matter::FrontMatter,
-        };
-        use sea_orm::{ConnectionTrait, Database, EntityTrait, Schema};
+    use crate::entity::{article, article_category, article_tag, category, fixed_content, tag};
+    use sea_orm::{ConnectionTrait, Database, EntityTrait, Schema};
+
+    async fn empty_site_db() -> sea_orm::DatabaseConnection {
         let db = Database::connect("sqlite::memory:").await.unwrap();
         let backend = db.get_database_backend();
         let schema = Schema::new(backend);
@@ -1247,6 +1239,51 @@ mod tests {
         ] {
             db.execute(backend.build(&table)).await.unwrap();
         }
+        db
+    }
+
+    #[rocket::async_test]
+    async fn fixed_page_dates_ignore_fresh_database_creation_time() {
+        let root = temp_export_dir();
+        let out = root.join("dist");
+        let paths = super::ExportPaths {
+            templates_dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../templates"),
+            content_dir: root.join("content"),
+        };
+        let mut headers = Vec::new();
+        for created in ["2025-01-01T00:00:00Z", "2026-01-01T00:00:00Z"] {
+            let db = empty_site_db().await;
+            db.execute(sea_orm::Statement::from_sql_and_values(
+                db.get_database_backend(),
+                "INSERT INTO fixed_content (title, slug, content, created_at, updated_at) VALUES ('About', 'about', 'body', ?, '2020-01-01T00:00:00Z')",
+                [created.into()],
+            )).await.unwrap();
+            super::export_site(&db, &Default::default(), &out, &paths)
+                .await
+                .unwrap();
+            let html = fs::read_to_string(out.join("about/index.html")).unwrap();
+            let dates = html
+                .split_once(r#"<dl class="article-dates">"#)
+                .unwrap()
+                .1
+                .split_once("</dl>")
+                .unwrap()
+                .0;
+            assert!(!dates.contains("公開日") && !dates.contains("date-separator"));
+            assert!(dates.contains("更新日") && dates.contains("2020"));
+            headers.push(dates.to_owned());
+        }
+        assert_eq!(headers[0], headers[1]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[rocket::async_test]
+    async fn scheduled_articles_are_exported_early_and_discovered_when_due() {
+        use crate::{
+            seed::article::{seed_article, seed_category, seed_tag},
+            utils::front_matter::FrontMatter,
+        };
+        let db = empty_site_db().await;
         let root = temp_export_dir();
         let out = root.join("dist");
         let paths = super::ExportPaths {
