@@ -1,4 +1,5 @@
 pub mod adsense;
+pub mod backlinks;
 pub mod discovery;
 pub mod domain;
 pub mod entity;
@@ -9,6 +10,8 @@ pub mod redirects;
 pub mod repository;
 pub mod sections;
 pub mod seed;
+pub mod series;
 pub mod slug;
 pub mod static_site;
+pub mod updated;
 pub mod utils;

@@ -313,63 +313,44 @@ pub async fn get_surrounding_articles(
     Ok(newer)
 }
 
+async fn taxonomy_page(
+    db: &DatabaseConnection,
+    query: sea_orm::Select<article::Entity>,
+    page: Page,
+    sort_key: &str,
+) -> Result<(Vec<article::Model>, PageInfo), DbErr> {
+    let query = query
+        .filter(article::Column::CreatedAt.lte(Utc::now()))
+        .distinct();
+    let total = query.clone().count(db).await?;
+    let page = PageInfo::new(page.normalize(SQLITE_MAX), total);
+    let query = if sort_key == "created_at" {
+        query
+    } else {
+        query.order_by_desc(article::Column::UpdatedAt)
+    };
+    let articles = query
+        .order_by_desc(article::Column::CreatedAt)
+        .order_by_desc(article::Column::Id)
+        .offset((page.current_page - 1) * page.per)
+        .limit(page.per)
+        .all(db)
+        .await?;
+    Ok((articles, page))
+}
+
 pub async fn get_articles_by_tag_slug(
     db: &DatabaseConnection,
     page: Page,
     tag_slug: &str,
     sort_key: &str,
 ) -> Result<(Vec<article::Model>, PageInfo), DbErr> {
-    let now = Utc::now();
-    if let Some(tag) = tag::Entity::find()
+    let tag = tag::Entity::find()
         .filter(tag::Column::Slug.eq(tag_slug))
         .one(db)
         .await?
-    {
-        let total = tag
-            .find_related(article::Entity)
-            .filter(article::Column::CreatedAt.lte(now))
-            .distinct()
-            .count(db)
-            .await?;
-        let page = page.normalize(SQLITE_MAX);
-        let page_info = PageInfo::new(page, total);
-        let offset = (page_info.current_page - 1) * page_info.per;
-        let articles = match sort_key {
-            "updated_at" => {
-                tag.find_related(article::Entity)
-                    .filter(article::Column::CreatedAt.lte(now))
-                    .distinct()
-                    .order_by_desc(article::Column::UpdatedAt)
-                    .offset(offset)
-                    .limit(page_info.per)
-                    .all(db)
-                    .await?
-            }
-            "created_at" => {
-                tag.find_related(article::Entity)
-                    .filter(article::Column::CreatedAt.lte(now))
-                    .distinct()
-                    .order_by_desc(article::Column::CreatedAt)
-                    .offset(offset)
-                    .limit(page_info.per)
-                    .all(db)
-                    .await?
-            }
-            _ => {
-                tag.find_related(article::Entity)
-                    .filter(article::Column::CreatedAt.lte(now))
-                    .distinct()
-                    .order_by_desc(article::Column::UpdatedAt)
-                    .offset(offset)
-                    .limit(page_info.per)
-                    .all(db)
-                    .await?
-            }
-        };
-        Ok((articles, page_info))
-    } else {
-        Err(DbErr::RecordNotFound("tag not found".into()))
-    }
+        .ok_or_else(|| DbErr::RecordNotFound("tag not found".into()))?;
+    taxonomy_page(db, tag.find_related(article::Entity), page, sort_key).await
 }
 
 pub async fn get_article_by_category_slug(
@@ -378,64 +359,68 @@ pub async fn get_article_by_category_slug(
     category_slug: &str,
     sort_key: &str,
 ) -> Result<(Vec<article::Model>, PageInfo), DbErr> {
-    let now = Utc::now();
-    if let Some(category) = category::Entity::find()
+    let category = category::Entity::find()
         .filter(category::Column::Slug.eq(category_slug))
         .one(db)
         .await?
-    {
-        let total = category
-            .find_related(article::Entity)
-            .filter(article::Column::CreatedAt.lte(now))
-            .distinct()
-            .count(db)
-            .await?;
-        let page = page.normalize(SQLITE_MAX);
-        let page_info = PageInfo::new(page, total);
-        let offset = (page_info.current_page - 1) * page_info.per;
-        let articles = match sort_key {
-            "updated_at" => {
-                category
-                    .find_related(article::Entity)
-                    .filter(article::Column::CreatedAt.lte(now))
-                    .distinct()
-                    .order_by_desc(article::Column::UpdatedAt)
-                    .offset(offset)
-                    .limit(page_info.per)
-                    .all(db)
-                    .await?
-            }
-            "created_at" => {
-                category
-                    .find_related(article::Entity)
-                    .filter(article::Column::CreatedAt.lte(now))
-                    .distinct()
-                    .order_by_desc(article::Column::CreatedAt)
-                    .offset(offset)
-                    .limit(page_info.per)
-                    .all(db)
-                    .await?
-            }
-            _ => {
-                category
-                    .find_related(article::Entity)
-                    .filter(article::Column::CreatedAt.lte(now))
-                    .distinct()
-                    .order_by_desc(article::Column::UpdatedAt)
-                    .offset(offset)
-                    .limit(page_info.per)
-                    .all(db)
-                    .await?
-            }
-        };
-        Ok((articles, page_info))
-    } else {
-        Err(DbErr::RecordNotFound("category not found".into()))
-    }
+        .ok_or_else(|| DbErr::RecordNotFound("category not found".into()))?;
+    taxonomy_page(db, category.find_related(article::Entity), page, sort_key).await
 }
 
 #[cfg(test)]
 mod tests {
+    #[rocket::async_test]
+    async fn taxonomy_ties_have_the_same_page_boundaries_as_the_static_index() {
+        use super::{Page, get_article_by_category_slug, get_articles_by_tag_slug};
+        use crate::entity::{article, article_category, article_tag, category, tag};
+        use sea_orm::{ConnectionTrait, Database, Schema};
+
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        let backend = db.get_database_backend();
+        let schema = Schema::new(backend);
+        for table in [
+            schema.create_table_from_entity(article::Entity),
+            schema.create_table_from_entity(tag::Entity),
+            schema.create_table_from_entity(category::Entity),
+            schema.create_table_from_entity(article_tag::Entity),
+            schema.create_table_from_entity(article_category::Entity),
+        ] {
+            db.execute(backend.build(&table)).await.unwrap();
+        }
+        db.execute_unprepared("
+            INSERT INTO tag (id,name,slug) VALUES (1,'rust','rust');
+            INSERT INTO category (id,name,slug) VALUES (1,'dev','dev');
+            INSERT INTO article (id,title,slug,created_at,updated_at,content,table_of_contents,deprecated,adsense_sidebar,adsense_auto_ads,section)
+            VALUES
+              (1,'A','a','2020-01-01T00:00:00Z','2020-04-01T00:00:00Z','a',0,0,0,0,'blog'),
+              (2,'B','b','2020-03-01T00:00:00Z','2020-04-01T00:00:00Z','b',0,0,0,0,'blog'),
+              (3,'C','c','2020-02-01T00:00:00Z','2020-05-01T00:00:00Z','c',0,0,0,0,'blog'),
+              (4,'D','d','2020-03-01T00:00:00Z','2020-04-01T00:00:00Z','d',0,0,0,0,'blog');
+            INSERT INTO article_tag (article_id,tag_id) SELECT id,1 FROM article;
+            INSERT INTO article_category (article_id,category_id) SELECT id,1 FROM article;
+        ").await.unwrap();
+
+        for (sort, expected) in [("created_at", [4, 2, 3, 1]), ("updated_at", [3, 4, 2, 1])] {
+            for (i, ids) in expected.chunks(2).enumerate() {
+                let page = Page {
+                    number: i as u64 + 1,
+                    per: 2,
+                };
+                for (rows, info) in [
+                    get_articles_by_tag_slug(&db, page, "rust", sort)
+                        .await
+                        .unwrap(),
+                    get_article_by_category_slug(&db, page, "dev", sort)
+                        .await
+                        .unwrap(),
+                ] {
+                    assert_eq!(info.total_pages, 2);
+                    assert_eq!(rows.iter().map(|row| row.id).collect::<Vec<_>>(), ids);
+                }
+            }
+        }
+    }
+
     #[rocket::async_test]
     async fn database_neighbors_match_export_and_exclude_future_articles() {
         use crate::entity::article;
@@ -463,6 +448,7 @@ mod tests {
                 icatch_path: None,
                 table_of_contents: false,
                 deprecated: false,
+                series: None,
                 successor: None,
                 adsense_sidebar: false,
                 adsense_auto_ads: false,
@@ -505,6 +491,7 @@ mod tests {
                 icatch_path: None,
                 table_of_contents: false,
                 deprecated: false,
+                series: None,
                 successor: None,
                 adsense_sidebar: false,
                 adsense_auto_ads: false,

@@ -16,6 +16,7 @@ const ORDER: &[&str] = &[
     "table_of_contents",
     "deprecated",
     "successor",
+    "series",
     "adsense_sidebar",
     "adsense_auto_ads",
     "created_at",
@@ -228,6 +229,12 @@ fn validate(source: &Mapping, timezone: chrono_tz::Tz) -> Result<()> {
                 }
                 Ok(())
             },
+        ),
+        validate_field(
+            source,
+            "series",
+            Some(Value::Null),
+            |_: Option<rust_blog::series::Series>| Ok(()),
         ),
         validate_field(source, "deprecated", Some(Value::Bool(false)), |_: bool| {
             Ok(())

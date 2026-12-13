@@ -20,7 +20,7 @@ CI は静的サイトと DB を別々の artifact に保存します。Cloudflar
 ローカル生成、プレビュー、GitHub Actions の secrets、手動デプロイ、公開先の設定は [静的デプロイ](static-deploy.md) を参照してください。
 
 - Actions の **Export articles and deploy** は、手動実行時の `deploy` がオフなら生成だけを行います。
-- 定期公開の有効化と実行時刻は [予約公開](scheduled-publication.md) を参照してください。
+- `release` ブランチに push すると `test.prgrm.work` に公開されます。予約記事の掲載時刻の扱いは [予約公開](scheduled-publication.md) を参照してください。
 - 別の記事リポジトリで生成する場合は [export バンドル](export-bundle-usage.md) を使用できます。
 - サイトの canonical URL・sitemap は [メタデータ](article-metadata.md) と [検索エンジン向け出力](search-engine-discovery.md) を参照してください。
 

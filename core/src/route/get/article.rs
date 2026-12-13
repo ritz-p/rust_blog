@@ -118,12 +118,25 @@ pub async fn article_detail(
     } else {
         rust_blog::adsense::DEFAULT_CSP.as_str()
     };
+    let age_notice = config.age_notice(&article, chrono::Utc::now());
+
     let successor = if let Some(slug) = article.successor.as_deref() {
         get_article_by_slug(conn, slug).await.map_err(|_| Status::InternalServerError)?
             .map(|a| json!({"title": a.title, "url": format!("/posts/{}", crate::utils::url_segment(&a.slug))}))
     } else {
         None
     };
+    use sea_orm::EntityTrait;
+    let members = crate::entity::article::Entity::find()
+        .all(conn)
+        .await
+        .map_err(|_| Status::InternalServerError)?;
+    let now = chrono::Utc::now();
+    let series = rust_blog::series::contents(&article, &members, now, false);
+    let mut references =
+        rust_blog::backlinks::index(&members, config.public_url.as_deref(), now, false)
+            .map_err(|_| Status::InternalServerError)?;
+    let backlinks = references.remove(&article.slug).unwrap_or_default();
     let template = Template::render(
         "article_detail",
         context! {
@@ -135,9 +148,14 @@ pub async fn article_detail(
             about_url: "/about",
             metadata: crate::utils::metadata::article_metadata(&article, config, false),
             title: article.title,
+            markdown_source: &article.content,
             content_html: content,
+            has_backlinks: !backlinks.is_empty(),
+            backlinks: backlinks,
+            series: series,
             successor: successor,
             listing: navigation.article_listing(&article.section, false),
+            age_notice: age_notice,
             deprecated: article.deprecated,
             created_at: created_at,
             updated_at: updated_at,
@@ -251,6 +269,7 @@ mod tests {
             .manage(rust_blog::sections::Navigation::default())
             .manage(AdSense::from_config(&map).unwrap())
             .manage(CommonConfig {
+                age_notice_days: None,
                 articles_per_page: 10,
                 site_name: Some("Test".into()),
                 description: None,
@@ -316,6 +335,7 @@ mod tests {
         .manage(rust_blog::sections::Navigation::default())
         .manage(rust_blog::adsense::AdSense::default())
         .manage(CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Fixture tests".into()),
             description: None,
@@ -433,6 +453,7 @@ mod tests {
             icatch_path: None,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,
@@ -445,6 +466,7 @@ mod tests {
             .append_query_results([Vec::<article::Model>::new()])
             .append_query_results([Vec::<article::Model>::new()])
             .append_query_results([vec![article]])
+            .append_query_results([Vec::<article::Model>::new()])
             .into_connection();
         let rocket = rocket::custom(rocket::Config::figment().merge((
             "template_dir",
@@ -454,6 +476,7 @@ mod tests {
         .manage(rust_blog::sections::Navigation::default())
         .manage(rust_blog::adsense::AdSense::default())
         .manage(CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Test Blog".to_owned()),
             description: None,
@@ -483,7 +506,7 @@ mod tests {
                 .contains("href=\"/posts/highlighted-rust%23intro\""),
             "{html}"
         );
-        assert!(html.contains("href=\"/css/site.css?v=theme-6\""));
+        assert!(html.contains("href=\"/css/site.css?v=theme-8\""));
         let content = html
             .split("<div class=\"content is-medium\">")
             .nth(1)

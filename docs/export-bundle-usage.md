@@ -20,6 +20,7 @@ CI は対象コミットを指定してドラフトを作り、`rust-blog-export
 - `export`
 - `migration`
 - `seed`
+- `check_external_links`（外部リンクの検査）
 - `templates/`
 
 Linux x86_64 環境で実行します。`export` は `templates/` を実行時に読むため、バイナリだけを取り出さずに使います。

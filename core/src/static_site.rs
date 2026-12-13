@@ -84,6 +84,7 @@ pub async fn export_site(
     write_static_assets(out_dir, &paths.content_dir, config_map)?;
 
     let config = CommonConfig {
+        age_notice_days: crate::utils::config::age_notice_days(config_map)?,
         articles_per_page: crate::utils::config::articles_per_page(config_map),
         site_name: config_map.get("site_name").cloned(),
         description: config_map.get("description").cloned(),
@@ -109,6 +110,24 @@ pub async fn export_site(
         "/all/"
     };
     export_index_pages(&tera, db, &config, out_dir, all_index_url).await?;
+    let mut number = 1;
+    loop {
+        let (listing, page) =
+            crate::updated::listing(db, &config, number, export_started, true).await?;
+        let mut ctx = base_context(&config);
+        ctx.extend(listing);
+        let directory = out_dir.join("all/updated");
+        let directory = if number == 1 {
+            directory
+        } else {
+            directory.join(format!("page/{number}"))
+        };
+        render_to_path(&tera, "updated", &ctx, &directory.join("index.html"))?;
+        if !page.has_next {
+            break;
+        }
+        number = page.next_page;
+    }
     let adsense = crate::adsense::AdSense::from_config(config_map)?;
     if let Some(body) = adsense.ads_txt() {
         fs::write(out_dir.join("ads.txt"), body)?;
@@ -187,6 +206,7 @@ mod slug_tests {
             updated_at: Set(Utc::now()),
             table_of_contents: Set(false),
             deprecated: Set(false),
+            series: Set(None),
             successor: Set(None),
             ..Default::default()
         }
@@ -234,7 +254,8 @@ async fn export_search_index(
             .collect();
         let categories: Vec<_> = get_categories_by_article(db, article).await?.into_iter().map(|category| json!({"name": category.name, "url": static_category_url(&category.slug, "created_at", 1)})).collect();
         records.push(json!({
-            "published_at": article.created_at.timestamp() * 1000 + i64::from(article.created_at.timestamp_subsec_nanos().div_ceil(1_000_000)),
+            "was_updated": article.updated_at > article.created_at,
+            "published_at": crate::utils::publication_millis(article.created_at),
             "updated_at_ms": article.updated_at.timestamp_millis(),
             "section": article.section,
             "tags": tags,
@@ -259,15 +280,7 @@ async fn export_search_index(
         .iter()
         .rev()
         .find(|article| article.created_at > export_started)
-        .map(|article| {
-            article.created_at.timestamp() * 1000
-                + i64::from(
-                    article
-                        .created_at
-                        .timestamp_subsec_nanos()
-                        .div_ceil(1_000_000),
-                )
-        }))
+        .map(|article| crate::utils::publication_millis(article.created_at)))
 }
 
 async fn export_index_pages(
@@ -427,6 +440,8 @@ async fn export_article_pages(
         .filter(|article| article.created_at <= Utc::now())
         .cloned()
         .collect();
+    let references =
+        crate::backlinks::index(&articles, config.public_url.as_deref(), Utc::now(), true)?;
     let previews = crate::link_cards::ExportPreviews::new(cache_dir);
     for article in &articles {
         let current_index = published.iter().position(|a| a.id == article.id);
@@ -478,6 +493,7 @@ async fn export_article_pages(
         } else {
             content
         };
+        ctx.insert("markdown_source", &article.content);
         ctx.insert("content_html", &content);
         ctx.insert(
             "listing",
@@ -493,7 +509,18 @@ async fn export_article_pages(
         {
             ctx.insert("pending_successor_url", &static_article_url(slug));
         }
+        ctx.insert(
+            "series",
+            &crate::series::contents(article, &articles, Utc::now(), true),
+        );
+        let backlinks = references
+            .get(&article.slug)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        ctx.insert("backlinks", backlinks);
+        ctx.insert("has_backlinks", &backlinks.iter().any(|r| r.visible));
         ctx.insert("successor", &successor);
+        ctx.insert("age_notice", &config.age_notice(article, Utc::now()));
         ctx.insert("deprecated", &article.deprecated);
         ctx.insert(
             "created_at",
@@ -537,10 +564,6 @@ async fn export_fixed_content_pages(
         ctx.insert("title", &fixed_content.title);
         ctx.insert("excerpt", &excerpt);
         ctx.insert("content_html", &markdown_to_html(&fixed_content.content));
-        ctx.insert(
-            "created_at",
-            &format_datetime(fixed_content.created_at, config.timezone),
-        );
         ctx.insert(
             "updated_at",
             &format_datetime(fixed_content.updated_at, config.timezone),
@@ -1191,14 +1214,10 @@ fn is_reserved_root_dir(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    #[rocket::async_test]
-    async fn scheduled_articles_are_exported_early_and_discovered_when_due() {
-        use crate::{
-            entity::{article, article_category, article_tag, category, fixed_content, tag},
-            seed::article::{seed_article, seed_category, seed_tag},
-            utils::front_matter::FrontMatter,
-        };
-        use sea_orm::{ConnectionTrait, Database, EntityTrait, Schema};
+    use crate::entity::{article, article_category, article_tag, category, fixed_content, tag};
+    use sea_orm::{ConnectionTrait, Database, EntityTrait, Schema};
+
+    async fn empty_site_db() -> sea_orm::DatabaseConnection {
         let db = Database::connect("sqlite::memory:").await.unwrap();
         let backend = db.get_database_backend();
         let schema = Schema::new(backend);
@@ -1212,6 +1231,51 @@ mod tests {
         ] {
             db.execute(backend.build(&table)).await.unwrap();
         }
+        db
+    }
+
+    #[rocket::async_test]
+    async fn fixed_page_dates_ignore_fresh_database_creation_time() {
+        let root = temp_export_dir();
+        let out = root.join("dist");
+        let paths = super::ExportPaths {
+            templates_dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../templates"),
+            content_dir: root.join("content"),
+        };
+        let mut headers = Vec::new();
+        for created in ["2025-01-01T00:00:00Z", "2026-01-01T00:00:00Z"] {
+            let db = empty_site_db().await;
+            db.execute(sea_orm::Statement::from_sql_and_values(
+                db.get_database_backend(),
+                "INSERT INTO fixed_content (title, slug, content, created_at, updated_at) VALUES ('About', 'about', 'body', ?, '2020-01-01T00:00:00Z')",
+                [created.into()],
+            )).await.unwrap();
+            super::export_site(&db, &Default::default(), &out, &paths)
+                .await
+                .unwrap();
+            let html = fs::read_to_string(out.join("about/index.html")).unwrap();
+            let dates = html
+                .split_once(r#"<dl class="article-dates">"#)
+                .unwrap()
+                .1
+                .split_once("</dl>")
+                .unwrap()
+                .0;
+            assert!(!dates.contains("公開日") && !dates.contains("date-separator"));
+            assert!(dates.contains("更新日") && dates.contains("2020"));
+            headers.push(dates.to_owned());
+        }
+        assert_eq!(headers[0], headers[1]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[rocket::async_test]
+    async fn scheduled_articles_are_exported_early_and_discovered_when_due() {
+        use crate::{
+            seed::article::{seed_article, seed_category, seed_tag},
+            utils::front_matter::FrontMatter,
+        };
+        let db = empty_site_db().await;
         let root = temp_export_dir();
         let out = root.join("dist");
         let paths = super::ExportPaths {
@@ -1254,6 +1318,8 @@ mod tests {
             super::export_site(&db, &config, &out, &paths)
                 .await
                 .unwrap();
+            let recent = fs::read_to_string(out.join("all/updated/index.html")).unwrap();
+            assert_eq!(recent.contains("Scheduled secret title"), published);
             let sitemap = fs::read_to_string(out.join("sitemap.xml")).unwrap();
             let feed = fs::read_to_string(out.join("feed.xml")).unwrap();
             assert_eq!(feed.contains("<entry>"), published);
@@ -1351,7 +1417,7 @@ mod tests {
         }
         for (id, title, created_at) in [
             (1, "Rust 入門", "2025-12-31T15:00:00Z"),
-            (2, "Future secret", "2099-01-01T00:00:00Z"),
+            (2, "Future secret", "2099-01-01T00:00:00.000500Z"),
         ] {
             let date = chrono::DateTime::parse_from_rfc3339(created_at)
                 .unwrap()
@@ -1367,6 +1433,7 @@ mod tests {
                 icatch_path: Set(None),
                 table_of_contents: Set(false),
                 deprecated: Set(false),
+                series: Set(None),
                 successor: Set(None),
                 adsense_sidebar: Set(false),
                 adsense_auto_ads: Set(false),
@@ -1379,6 +1446,7 @@ mod tests {
         let root = temp_export_dir();
         fs::create_dir_all(&root).unwrap();
         let config = crate::utils::config::CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: None,
             description: None,
@@ -1387,7 +1455,8 @@ mod tests {
             favicon_path: None,
             public_url: Some("https://example.com".into()),
         };
-        super::export_search_index(&db, &config, &root, chrono::Utc::now())
+        let now = chrono::DateTime::from_timestamp(4_070_908_800, 0).unwrap();
+        let next = super::export_search_index(&db, &config, &root, now)
             .await
             .unwrap();
         let data: serde_json::Value =
@@ -1402,7 +1471,32 @@ mod tests {
                 .unwrap()
                 .contains("rust 入門\n概要\n")
         );
-        assert!(data[0]["published_at"].as_i64().unwrap() > chrono::Utc::now().timestamp_millis());
+        let due = now.timestamp_millis() + 1;
+        assert_eq!(next, Some(due));
+        assert_eq!(data[0]["published_at"], due);
+        assert_eq!(data[1]["published_at"], 1_767_193_200_000_i64);
+        let mut source = article::Entity::find_by_id(2)
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        source.content = "[target](/posts/target/)".into();
+        source.series = Some(crate::series::Series {
+            id: "intro".into(),
+            title: "Intro".into(),
+            order: 1.try_into().unwrap(),
+        });
+        let articles = std::slice::from_ref(&source);
+        let series = crate::series::contents(&source, articles, now, true).unwrap();
+        let refs = crate::backlinks::index(articles, None, now, true).unwrap();
+        assert_eq!(series["items"][0]["time"], due);
+        assert_eq!(
+            serde_json::to_value(&refs["target"][0]).unwrap()["timestamp"],
+            due
+        );
+        assert!(!refs["target"][0].visible);
+        let later = now + chrono::Duration::milliseconds(1);
+        assert!(crate::backlinks::index(articles, None, later, true).unwrap()["target"][0].visible);
         article::Entity::delete_many().exec(&db).await.unwrap();
         super::export_search_index(&db, &config, &root, chrono::Utc::now())
             .await
@@ -1546,6 +1640,7 @@ mod tests {
             icatch_path: None,
             table_of_contents: false,
             deprecated: false,
+            series: None,
             successor: None,
             adsense_sidebar: false,
             adsense_auto_ads: false,
@@ -1558,6 +1653,7 @@ mod tests {
             .append_query_results([Vec::<category::Model>::new()])
             .into_connection();
         let config = CommonConfig {
+            age_notice_days: None,
             articles_per_page: 10,
             site_name: Some("Test Blog".to_owned()),
             description: None,
@@ -1593,7 +1689,7 @@ mod tests {
         );
         assert!(html.contains("property=\"og:title\" content=\"Highlighted Rust\""));
         assert!(html.contains("href=\"/posts/highlighted-rust/\""));
-        assert!(html.contains("href=\"/css/site.css?v=theme-6\""));
+        assert!(html.contains("href=\"/css/site.css?v=theme-8\""));
         let content = html
             .split("<div class=\"content is-medium\">")
             .nth(1)

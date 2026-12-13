@@ -17,8 +17,20 @@
   <div class="column is-8">
     <article class="article-page" aria-labelledby="post-title">
       {% include "partial/article_header" %}
+      {% if markdown_source is defined %}
+      <button class="button is-small" type="button" data-show-markdown hidden>Markdown を表示</button>
+      <dialog class="markdown-source" aria-labelledby="source-title" data-source="{{ markdown_source | json_encode | escape | safe }}">
+        <h2 id="source-title">Markdown 原文</h2>
+        <form method="dialog"><button class="button" autofocus>通常表示に戻る</button>
+          <button type="button" class="button" data-copy-markdown>本文をコピー</button>
+        </form>
+        <p role="status"></p><pre><code></code></pre>
+      </dialog>
+      {% endif %}
       {% if deprecated %}
       <aside class="notification article-deprecated" role="note"{% if pending_successor_url %} data-pending-successor="{{ pending_successor_url }}"{% endif %}>この記事の内容は古いです{% if successor %}。後継記事「<a href="{{ successor.url }}">{{ successor.title }}</a>」をご覧ください。{% endif %}</aside>
+      {% elif age_notice %}
+      <aside class="notification article-deprecated" role="note" data-age-at="{{ age_notice.at }}"{% if not age_notice.visible %} hidden{% endif %}>この記事は公開から{{ age_notice.days }}日以上経過しています。現在の仕様と異なる場合があります。</aside>
       {% endif %}
       <div class="content is-medium">
         {{ content_html | safe }}
@@ -27,6 +39,21 @@
       {{ categories_macro::input(items=categories) }}
       {{ tags_macro::input(items=tags) }}
       <hr>
+      {% if backlinks %}
+      <nav aria-label="この記事を参照している記事" data-backlinks{% if not has_backlinks %} hidden{% endif %}>
+        <h2>この記事を参照している記事</h2>
+        <ul>{% for item in backlinks %}<li data-time="{{ item.timestamp }}"{% if not item.visible %} hidden{% endif %}><a href="{{ item.url }}">{{ item.title | escape | safe }}</a></li>{% endfor %}</ul>
+      </nav>
+      {% endif %}
+      {% if series %}
+      <nav aria-label="連載" data-series-order="{{ series.order }}">
+        <h2>連載「{{ series.title | escape | safe }}」</h2>
+        <ol>{% for item in series.items %}
+          <li value="{{ item.order }}" data-time="{{ item.time }}"{% if not item.visible %} hidden{% endif %}><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title | escape | safe }}</a></li>
+        {% endfor %}</ol>
+        <div data-series-links>{% if series.previous %}<a href="{{ series.previous.url }}">前の回：{{ series.previous.title | escape | safe }}</a> {% endif %}{% if series.next %}<a href="{{ series.next.url }}">次の回：{{ series.next.title | escape | safe }}</a>{% endif %}</div>
+      </nav>
+      {% endif %}
       <nav class="article-adjacent" aria-label="記事の移動">
         {% for item in adjacent %}<a href="{{ item.url }}"><small>{{ item.label }}</small>{{ item.title }}</a>{% endfor %}
       </nav>

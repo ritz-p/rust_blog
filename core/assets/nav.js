@@ -32,7 +32,102 @@ function highlightLines(code) {
   }
 }
 
+function changedLineNumbers(left, right) {
+  const lines = text => text.match(/[^\n]*\n|[^\n]+$/g) || [];
+  const a = lines(left), b = lines(right);
+  const deleted = new Set(a.map((_, i) => i));
+  const added = new Set(b.map((_, i) => i));
+  let start = 0, endA = a.length, endB = b.length;
+  while (start < endA && start < endB && a[start] === b[start]) {
+    deleted.delete(start);
+    added.delete(start++);
+  }
+  while (start < endA && start < endB && a[endA - 1] === b[endB - 1]) {
+    deleted.delete(--endA);
+    added.delete(--endB);
+  }
+  if ((endA - start) * (endB - start) > 2000000) return [deleted, added];
+  const width = endB - start + 1;
+  const lengths = new Uint32Array((endA - start + 1) * width);
+  for (let i = endA - 1; i >= start; i--) {
+    for (let j = endB - 1; j >= start; j--) {
+      const k = (i - start) * width + j - start;
+      lengths[k] = a[i] === b[j] ? lengths[k + width + 1] + 1 :
+        Math.max(lengths[k + width], lengths[k + 1]);
+    }
+  }
+  for (let i = start, j = start; i < endA && j < endB;) {
+    const k = (i - start) * width + j - start;
+    if (a[i] === b[j]) { deleted.delete(i++); added.delete(j++); }
+    else if (lengths[k + width] >= lengths[k + 1]) i++;
+    else j++;
+  }
+  return [deleted, added];
+}
+
+function pairCodeBlocks() {
+  for (const before of document.querySelectorAll('.content pre > code[data-diff="before"]')) {
+    const pre = before.parentElement;
+    const next = pre.nextElementSibling;
+    const after = next?.matches('pre') && next.querySelector(':scope > code[data-diff="after"]');
+    if (!after || after.dataset.language !== before.dataset.language) continue;
+    const group = document.createElement('div');
+    group.className = 'code-comparison';
+    pre.before(group);
+    const changes = changedLineNumbers(before.textContent, after.textContent);
+    for (const [index, code] of [before, after].entries()) {
+      const pane = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = index ? '変更後 (+)' : '変更前 (−)';
+      pane.append(heading, code.parentElement);
+      group.append(pane);
+      const walker = document.createTreeWalker(code, 4);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      let line = 0;
+      for (const node of nodes) {
+        const fragment = document.createDocumentFragment();
+        for (const part of node.data.match(/[^\n]*\n|[^\n]+$/g) || []) {
+          if (changes[index].has(line)) {
+            const mark = document.createElement('span');
+            mark.className = index ? 'diff-added' : 'diff-deleted';
+            mark.textContent = part;
+            fragment.append(mark);
+          } else fragment.append(part);
+          if (part.endsWith('\n')) line++;
+        }
+        node.replaceWith(fragment);
+      }
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  const references = document.querySelector('[data-backlinks]');
+  if (references) {
+    for (const item of references.querySelectorAll('li[data-time]')) item.hidden = Number(item.dataset.time) > Date.now();
+    references.hidden = !references.querySelector('li:not([hidden])');
+  }
+  const series = document.querySelector('[data-series-order]');
+  if (series) {
+    const order = Number(series.dataset.seriesOrder);
+    let prev, next;
+    for (const part of series.querySelectorAll('li[data-time]')) {
+      part.hidden = Number(part.dataset.time) > Date.now();
+      if (part.hidden) continue;
+      if (part.value < order) prev = part.firstElementChild;
+      if (part.value > order && !next) next = part.firstElementChild;
+    }
+    const links = series.querySelector('[data-series-links]');
+    links.replaceChildren();
+    for (const [label, part] of [['前の回', prev], ['次の回', next]]) {
+      if (!part) continue;
+      const link = document.createElement('a');
+      link.href = part.href;
+      link.textContent = label + '：' + part.textContent;
+      links.append(link, ' ');
+    }
+  }
   const theme = document.getElementById('theme-choice');
   if (theme) {
     theme.value = selectedTheme;
@@ -41,6 +136,9 @@ document.addEventListener('DOMContentLoaded', () => {
       try { window.localStorage.setItem('theme', theme.value); } catch { /* Storage is optional. */ }
     });
   }
+  const ageNotice = document.querySelector('[data-age-at]');
+  if (ageNotice) ageNotice.hidden = Date.now() < Number(ageNotice.dataset.ageAt);
+
   const back = document.querySelector('[data-return-listing]');
   if (back && new URLSearchParams(window.location.search).get('from') === 'all') {
     const all = document.querySelector('.article-tabs a[href="/all"], .article-tabs a[href="/all/"]');
@@ -62,7 +160,18 @@ document.addEventListener('DOMContentLoaded', () => {
     image.before(link);
     link.append(image);
   }
+  pairCodeBlocks();
   for (const code of document.querySelectorAll('.content pre > code')) {
+    if (code.dataset.mermaid) {
+      const diagram = document.createElement('div');
+      diagram.className = 'mermaid-diagram';
+      diagram.tabIndex = 0;
+      const image = document.createElement('img');
+      image.alt = 'Mermaid 図（ソースは以下に表示）';
+      image.src = 'data:image/svg+xml;base64,' + code.dataset.mermaid;
+      diagram.append(image);
+      code.parentElement.before(diagram);
+    }
     const toolbar = document.createElement('div');
     toolbar.className = 'code-toolbar';
     const label = document.createElement('span');
@@ -132,6 +241,38 @@ document.addEventListener('DOMContentLoaded', () => {
     link.setAttribute('aria-label', '見出しへのリンク');
     heading.append(link);
   }
+  const source = document.querySelector('dialog.markdown-source');
+  const showSource = document.querySelector('[data-show-markdown]');
+  if (source && showSource && typeof source.showModal === 'function') {
+    const code = source.querySelector('code');
+    const status = source.querySelector('[role="status"]');
+    let scrollY;
+    showSource.hidden = false;
+    showSource.addEventListener('click', () => {
+      scrollY = window.scrollY;
+      code.textContent = JSON.parse(source.dataset.source);
+      status.textContent = '';
+      source.showModal();
+    });
+    source.addEventListener('close', () => {
+      showSource.focus({ preventScroll: true });
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    });
+    source.querySelector('[data-copy-markdown]').addEventListener('click', async () => {
+      try {
+        await window.navigator.clipboard.writeText(code.textContent);
+        status.textContent = 'コピーしました。';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = '選択した本文を手動でコピーしてください。';
+      }
+    });
+  }
+
   const burgers = Array.prototype.slice.call(document.querySelectorAll('.navbar-burger'), 0);
   burgers.forEach((el) => {
     el.addEventListener('click', () => {

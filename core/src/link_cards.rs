@@ -1,5 +1,6 @@
 mod disk_cache;
 mod preview;
+pub use preview::check_external_link;
 
 use crate::utils::markdown::{markdown_parser, render_markdown};
 use futures::{StreamExt, stream};
@@ -61,7 +62,8 @@ where
     F: Fn(Url) -> Fut,
     Fut: Future<Output = Option<Preview>>,
 {
-    let mut events: Vec<_> = markdown_parser(markdown).collect();
+    let expanded = crate::utils::markdown::blocks::expand(markdown);
+    let mut events: Vec<_> = markdown_parser(&expanded).collect();
     let candidates = (0..events.len()).filter_map(|i| standalone_url(&events, i));
     let cards: Vec<_> = stream::iter(candidates)
         .map(|(range, text, url)| {
@@ -80,7 +82,10 @@ where
     render_markdown(events.into_iter())
 }
 
-fn standalone_url(events: &[Event<'_>], start: usize) -> Option<(Range<usize>, String, Url)> {
+pub(crate) fn standalone_url(
+    events: &[Event<'_>],
+    start: usize,
+) -> Option<(Range<usize>, String, Url)> {
     let Event::Start(container @ (Tag::Paragraph | Tag::Item)) = &events[start] else {
         return None;
     };
