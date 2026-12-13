@@ -3714,6 +3714,7 @@ dependencies = [
  "mermaid-rs-renderer",
  "mime",
  "moka",
+ "percent-encoding",
  "pulldown-cmark",
  "reqwest",
  "rocket",

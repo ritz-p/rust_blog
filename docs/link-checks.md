@@ -19,3 +19,5 @@ Run manually or use a separate scheduled job, for example `0 3 * * 1 cd /srv/blo
 ## Internal link exceptions
 
 Deliberately broken fixtures and tracked rendering defects are listed in `tests/frontend/link-exceptions.json` with an exact source file, URL, failure reason and explanatory note. Exceptions are not wildcard exclusions. If a previously broken link is fixed or removed, the stale exception fails CI and must be removed too.
+
+Article backlinks are derived from Markdown links in article bodies. Relative links resolve against the canonical article directory (`/posts/slug/`). Root-relative and same-origin absolute links are included. Queries, fragments and trailing slashes do not affect the target. Each other published source appears once, newest first. After static deployment, reload to include newly published sources.
