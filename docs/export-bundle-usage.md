@@ -15,6 +15,16 @@ CI は対象コミットを指定してドラフトを作り、`rust-blog-export
 - Actions artifact: `rust-blog-export-tools-v0.1.0-x86_64-unknown-linux-gnu`
 - artifact 内のファイル: `rust-blog-export-tools-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`
 
+## 配布前の動作確認
+
+CI はアップロード前に圧縮ファイルを一時ディレクトリへ展開します。同梱の実行ファイルとテンプレートを使い、新規 DB への移行と記事の取り込み、静的生成を順に実行します。トップページ・記事本文・検索データ・画像・CSS・JavaScript の検査に失敗すると配布を停止します。
+
+手元では信頼できる配布物を元のファイル名でリポジトリの `artifact/` に置き、起動中の web コンテナで次のコマンドを実行します。パスは対象のファイルに合わせてください。
+
+```sh
+docker compose exec -T web node tests/frontend/check-bundle.cjs artifact/rust-blog-export-tools-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+```
+
 ## 含まれるもの
 
 - `export`
