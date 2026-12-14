@@ -4,4 +4,4 @@
 
 The JavaScript CI exports all fixtures and runs `tests/frontend/articles.test.cjs` through nginx using `STATIC_SITE_URL`. It compares every rendered code block with its original Markdown content and checks images, TOC targets, empty content and future publication. Locally run `docker compose exec -T -e STATIC_SITE_URL=http://static web npm run test:js` after export and recreating the static container.
 
-PowerShell highlighting (#194) and footnote fragment navigation (#193) are explicit TODO tests on the master baseline; their articles still render and their code/text remains covered. After merging those features, replace the TODO entries with strict assertions and remove the PowerShell exemption. Without `STATIC_SITE_URL`, the HTTP test is explicitly skipped rather than reported as a verified static deployment.
+Both suites check that article 44 uses PowerShell highlighting and that article 46 has two references to one footnote with a distinct return link for each reference. The static test also checks variable, operator and string tokens and follows the link pairs in document order. Without `STATIC_SITE_URL`, the HTTP test is explicitly skipped.

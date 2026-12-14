@@ -424,6 +424,21 @@ mod tests {
                     "article {number} must be highlighted"
                 );
             }
+            if number == 44 {
+                assert!(
+                    html.contains("syntax-powershell"),
+                    "article 44 must use PowerShell syntax"
+                );
+            }
+            if number == 46 {
+                assert_eq!(html.matches("id=\"footnote-1\"").count(), 1);
+                assert_eq!(html.matches("href=\"#footnote-1\"").count(), 2);
+                for index in 1..=2 {
+                    let id = format!("footnote-ref-1-{index}");
+                    assert_eq!(html.matches(&format!("id=\"{id}\"")).count(), 1);
+                    assert_eq!(html.matches(&format!("href=\"#{id}\"")).count(), 1);
+                }
+            }
             if [31, 46].contains(&number) {
                 assert!(html.contains("<nav class=\"table-of-contents\""));
             }
