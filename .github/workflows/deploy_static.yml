@@ -84,3 +84,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --assets ${{ env.EXPORT_OUTPUT_DIR }}
+
+      - name: Verify deployed pages and assets
+        timeout-minutes: 3
+        run: node tests/frontend/check-deployment.cjs https://test.prgrm.work "$EXPORT_OUTPUT_DIR"

@@ -48,6 +48,11 @@ jobs:
       - name: Validate internal links and images
         run: docker compose exec -T -e STATIC_SITE_URL=http://static web node tests/frontend/check-links.cjs dist
 
+      - name: Exercise nginx in Chromium and Firefox
+        run: |
+          docker compose exec -T web ./node_modules/.bin/playwright install --with-deps chromium firefox
+          docker compose exec -T -e STATIC_SITE_URL=http://static web npm run test:browser
+
       - name: Stop containers
         if: always()
         run: docker compose down

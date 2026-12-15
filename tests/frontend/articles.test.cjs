@@ -3,6 +3,22 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 
+function assertFootnoteLinks(content) {
+  const notes = content.querySelectorAll('#footnote-1');
+  assert.equal(notes.length, 1, 'article 46: unique footnote target');
+  const references = content.querySelectorAll('sup[id^="footnote-ref-"]');
+  const returns = notes[0].parentElement.querySelectorAll('a[href^="#footnote-ref-"]');
+  assert.equal(references.length, 2, 'article 46: repeated reference');
+  assert.equal(returns.length, 2, 'article 46: one return link per reference');
+  for (const [index, reference] of references.entries()) {
+    const id = `footnote-ref-1-${index + 1}`;
+    assert.equal(reference.id, id);
+    assert.equal(content.querySelectorAll(`#${id}`).length, 1, `unique target ${id}`);
+    assert.equal(reference.querySelector('a')?.getAttribute('href'), '#footnote-1', `from ${id}`);
+    assert.equal(returns[index].getAttribute('href'), `#${id}`, `return to ${id}`);
+  }
+}
+
 const base = process.env.STATIC_SITE_URL;
 test('confirmation articles preserve code and display conditions through nginx', { skip: !base && 'Set STATIC_SITE_URL to check the exported fixtures' }, async () => {
   for (const number of [31, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]) {
@@ -25,8 +41,14 @@ test('confirmation articles preserve code and display conditions through nginx',
       assert.equal(rendered.length, blocks.length, `code block count ${number}`);
       for (const [index, block] of blocks.entries()) {
         assert.equal(rendered[index].textContent, block[1], `source retained: ${number}/${index}`);
-        if (![31, 44].includes(number)) assert.ok(rendered[index].querySelector('[class*="syntax-"]'), `highlight ${number}/${index}`);
+        if (number !== 31) assert.ok(rendered[index].querySelector('[class*="syntax-"]'), `highlight ${number}/${index}`);
       }
+      if (number === 44) {
+        for (const token of ['powershell', 'variable', 'operator', 'string']) {
+          assert.ok(content.querySelector(`pre code .syntax-${token}`), `article 44: missing PowerShell ${token}`);
+        }
+      }
+      if (number === 46) assertFootnoteLinks(content);
       if ([31, 46].includes(number)) {
         const toc = content.querySelector('nav.table-of-contents');
         assert.ok(toc, `TOC present ${number}`);
@@ -46,6 +68,3 @@ test('confirmation articles preserve code and display conditions through nginx',
     } finally { dom.window.close(); }
   }
 });
-
-test.todo('PowerShell highlighting: enable strict syntax assertion for article 44 after #194');
-test.todo('Footnote forward/back links: assert all fragments after #193');
