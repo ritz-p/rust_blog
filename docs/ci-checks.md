@@ -21,3 +21,17 @@ docker compose exec -e RUST_BLOG_TOOLS_DIR=.ci-tools web sh docker/export-articl
 ```
 
 The `.ci-tools` directory is generated and ignored by Git. `RUST_BLOG_TOOLS_DIR` is optional; without it, the export script builds and runs Cargo as before. Cache misses are expected on the first run and after Rust changes. Inspect Actions step timings to measure cold and warm runs separately.
+
+## Browser tests
+
+The JavaScript job runs Playwright against the exported site served by nginx. Chromium and Firefox exercise search, article navigation and both footnote return links at 1280 and 375 CSS pixels. The narrow viewport also checks the keyboard menu toggle. The tests fail on page overflow or uncaught script errors.
+
+After `npm ci`, export and static preview startup, run these commands in the development environment. Install the browser binaries as the same container user that runs the tests.
+
+```sh
+docker compose exec -T --user root web ./node_modules/.bin/playwright install-deps chromium firefox
+docker compose exec -T web ./node_modules/.bin/playwright install chromium firefox
+docker compose exec -T -e STATIC_SITE_URL=http://static web npm run test:browser
+```
+
+Browser tests are separate from `npm run test:js` and require the preview URL.
