@@ -65,6 +65,11 @@ jobs:
           BUNDLE_NAME: ${{ steps.bundle.outputs.name }}
         run: tar -C artifact -czf "artifact/$BUNDLE_NAME.tar.gz" "$BUNDLE_NAME"
 
+      - name: Verify packaged tools in an isolated site
+        env:
+          BUNDLE_NAME: ${{ steps.bundle.outputs.name }}
+        run: docker compose exec -T web node tests/frontend/check-bundle.cjs "artifact/$BUNDLE_NAME.tar.gz"
+
       - name: Upload export bundle
         uses: actions/upload-artifact@v7
         with:
