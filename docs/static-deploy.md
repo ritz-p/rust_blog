@@ -111,4 +111,14 @@ workers.dev で公開する場合は、`workers_dev` の設定とアカウント
 この構成に D1 や Containers の契約は不要です。
 記事更新時は workflow を再実行して生成・公開します。
 
+## 公開結果を確認する
+
+デプロイした場合だけ、同じジョブ内で `https://test.prgrm.work` のトップ、記事 46、検索ページ、検索インデックス、検索スクリプト、画像を取得します。HTTP 200、ファイルの種類、展開後の内容が今回の成果物と一致することを確認します。各 URL は 10 秒でタイムアウトし、失敗したものだけ 5 秒間隔で最大 6 回まで試します。失敗時はログに対象と理由を残します。公開後の検査なので、自動で旧版には戻しません。
+
+ローカルの静的プレビューでも同じ照合を実行できます。
+
+```sh
+docker compose exec -T web node tests/frontend/check-deployment.cjs http://static dist
+```
+
 公式手順: https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/
